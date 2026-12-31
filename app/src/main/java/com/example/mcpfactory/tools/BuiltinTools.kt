@@ -50,7 +50,7 @@ class BuiltinTools(c: Context, private val registry: ToolRegistry, private val p
         "sql_query" -> executeReadOnlySelect(a["query"]?.jsonPrimitive?.content ?: "")
         else -> {
             val t = registry.activeTools().firstOrNull { it.name == name } ?: error("Unknown/inactive tool")
-            python.run(t.code)
+            python.runTool(t.code, a.toString())
         }
     }
 
@@ -61,6 +61,7 @@ class BuiltinTools(c: Context, private val registry: ToolRegistry, private val p
         require(!query.contains(';') && !query.contains("--") && !query.contains("/*") && !query.contains("*/")) {
             "Multiple statements and SQL comments are not permitted"
         }
+        require(!query.contains('\u2028') && !query.contains('\u2029')) { "Unicode line separators are not permitted" }
         require(!Regex("\\b(PRAGMA|ATTACH|DETACH|INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|VACUUM)\\b", RegexOption.IGNORE_CASE).containsMatchIn(query)) {
             "Non-read-only SQL operation detected"
         }
