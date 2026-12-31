@@ -97,13 +97,13 @@ class MainActivity : ComponentActivity() {
                     Modifier.fillMaxSize().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("MCP Tool Factory", style = MaterialTheme.typography.headlineMedium)
-                    Text("Server: ${if (running) "Running" else "Stopped"}")
-                    Text("MCP endpoint: $hostText:$portText")
-                    Text("Bearer token: $token")
-                    Text("Active tools: ${tools.count { it.state == ToolState.ACTIVE }}")
+                    Text("مصنع أدوات MCP", style = MaterialTheme.typography.headlineMedium)
+                    Text("الخادم: ${if (running) "يعمل" else "متوقف"}")
+                    Text("عنوان MCP المحلي: $hostText:$portText")
+                    Text("رمز المصادقة: مخفي")
+                    Text("الأدوات النشطة: ${tools.count { it.state == ToolState.ACTIVE }}")
                     if (audit.isNotEmpty()) {
-                        Text("Recent activity (last 5):", style = MaterialTheme.typography.titleSmall)
+                        Text("النشاط الأخير (آخر 5):", style = MaterialTheme.typography.titleSmall)
                         audit.take(5).forEach { event ->
                             Text(
                                 "${event.event}: ${event.detail.take(90)}",
@@ -116,15 +116,15 @@ class MainActivity : ComponentActivity() {
                         onClick = {
                             if (running) stopMcpServer() else startMcpServer()
                             running = serverRunning
-                            message = if (running) "MCP server started" else "MCP server stopped"
+                            message = if (running) "تم تشغيل خادم MCP" else "تم إيقاف خادم MCP"
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (running) "Stop MCP Server" else "Start MCP Server")
+                        Text(if (running) "إيقاف خادم MCP" else "تشغيل خادم MCP")
                     }
-                    Text("Auto-Tunnel: $tunnelStatus")
+                    Text("النفق التلقائي: $tunnelStatus")
                     if (tunnelUrl.isNotBlank()) {
-                        Text("MCP URL: $tunnelUrl/mcp")
+                        Text("عنوان MCP الخارجي: $tunnelUrl/mcp")
                     }
                     Button(
                         onClick = {
@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Start MCP Server + Auto-Tunnel") }
+                    ) { Text("تشغيل خادم MCP + Auto-Tunnel") }
                     OutlinedButton(
                         onClick = {
                             tunnel.stop()
@@ -179,24 +179,24 @@ class MainActivity : ComponentActivity() {
                             running = false
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Stop Server + Tunnel") }
+                    ) { Text("إيقاف الخادم والنفق") }
                     OutlinedButton(
                         enabled = tunnelUrl.isNotBlank(),
                         onClick = {
                             val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            val value = "MCP URL: $tunnelUrl/mcp\nToken: ${auth.token}"
+                            val value = "عنوان MCP الخارجي: $tunnelUrl/mcp\nToken: ${auth.token}"
                             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MCP connection", value))
-                            message = "MCP URL and bearer token copied"
+                            message = "تم نسخ عنوان MCP ورمز المصادقة"
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Copy MCP URL + Token") }
+                    ) { Text("نسخ عنوان MCP ورمز المصادقة") }
                     Text(
-                        "Anyone with this URL and bearer token can call the MCP tools exposed by this app. Keep both private.",
+                        "أي شخص يملك هذا العنوان ورمز المصادقة يستطيع استدعاء أدوات MCP في التطبيق. حافظ عليهما سريين.",
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
                     TabRow(selectedTabIndex = selectedTab) {
-                        listOf("Tools", "Audit log", "Settings").forEachIndexed { index, label ->
+                        listOf("الأدوات", "سجل التدقيق", "الإعدادات").forEachIndexed { index, label ->
                             Tab(
                                 selected = selectedTab == index,
                                 onClick = { selectedTab = index; refreshData() },
@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     when (selectedTab) {
                         0 -> {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("ALL", "ACTIVE", "REJECTED", "DISABLED").forEach { state ->
+                                listOf("الكل", "النشطة", "المرفوضة", "المعطّلة").forEach { state ->
                                     FilterChip(
                                         selected = filter == state,
                                         onClick = { filter = state },
@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity() {
                                 filter == "ALL" || it.state.name == filter
                             }
                             if (visibleTools.isEmpty()) {
-                                Text("No tools in this filter.")
+                                Text("لا توجد أدوات ضمن هذا التصنيف.")
                             } else {
                                 LazyColumn(
                                     modifier = Modifier.weight(1f),
@@ -231,11 +231,11 @@ class MainActivity : ComponentActivity() {
                                             lastUsedAt = audit.firstOrNull {
                                                 it.event == "execute" && it.detail.contains("tool=${tool.name}")
                                             }?.createdAt,
-                                            onDisable = {
+                                            onتعطيل = {
                                                 registry.disableTool(tool.name)
                                                 refreshData()
                                             },
-                                            onDelete = {
+                                            onحذف = {
                                                 registry.deleteTool(tool.name)
                                                 refreshData()
                                             }
@@ -246,7 +246,7 @@ class MainActivity : ComponentActivity() {
                         }
                         1 -> {
                             if (audit.isEmpty()) {
-                                Text("No audit events recorded.")
+                                Text("لا توجد أحداث مسجلة.")
                             } else {
                                 LazyColumn(
                                     modifier = Modifier.weight(1f),
@@ -282,7 +282,7 @@ class MainActivity : ComponentActivity() {
                                     val saveHost = {
                                         preferences.edit().putString("host", hostText).apply()
                                         if (running) { stopMcpServer(); startMcpServer(); running = serverRunning }
-                                        message = "Host saved"
+                                        message = "تم حفظ عنوان الخادم"
                                     }
                                     if (hostText == "0.0.0.0") {
                                         android.app.AlertDialog.Builder(this@MainActivity)
@@ -293,12 +293,12 @@ class MainActivity : ComponentActivity() {
                                             .show()
                                     } else saveHost()
                                 }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Save host") }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("حفظ عنوان الخادم") }
                             OutlinedButton(onClick = {
                                 val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MCP endpoint", "http://$hostText:$portText/mcp"))
-                                message = "MCP address copied"
-                            }, modifier = Modifier.fillMaxWidth()) { Text("Copy client address") }
+                                message = "تم نسخ عنوان MCP"
+                            }, modifier = Modifier.fillMaxWidth()) { Text("نسخ عنوان العميل") }
                             OutlinedTextField(
                                 value = portText,
                                 onValueChange = { portText = it.filter(Char::isDigit).take(5) },
@@ -318,25 +318,25 @@ class MainActivity : ComponentActivity() {
                                             startMcpServer()
                                             running = serverRunning
                                         }
-                                        message = "Port saved"
+                                        message = "تم حفظ المنفذ"
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Save port")
+                                Text("حفظ المنفذ")
                             }
                             OutlinedButton(
                                 onClick = {
                                     token = auth.regenerateToken()
-                                    message = "Bearer token regenerated"
+                                    message = "تم تجديد رمز المصادقة"
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Regenerate Bearer token")
+                                Text("تجديد رمز المصادقة")
                             }
-                            Text("Changing the port restarts the server if it is running.")
+                            Text("تغيير المنفذ يعيد تشغيل الخادم إذا كان يعمل.")
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("Enable Alpine PRoot runtime")
+                                Text("تفعيل بيئة Alpine PRoot")
                                 Switch(
                                     checked = prootEnabled,
                                     onCheckedChange = {
@@ -346,12 +346,12 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             }
-                            Text("PRoot status: ${if (prootInstalled) "installed" else "not installed"}")
+                            Text("حالة PRoot: ${if (prootInstalled) "مثبتة" else "غير مثبتة"}")
                             OutlinedButton(
                                 onClick = { prootInstalled = server.isProotInstalled() },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Refresh PRoot status") }
-                            Text("PRoot is a userspace environment, not a security sandbox.")
+                            ) { Text("تحديث حالة PRoot") }
+                            Text("PRoot بيئة مستخدم وليست عازلاً أمنياً للنظام.")
                         }
                     }
                     if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
@@ -425,8 +425,8 @@ class MainActivity : ComponentActivity() {
 private fun ToolCard(
     tool: ToolRecord,
     lastUsedAt: Long?,
-    onDisable: () -> Unit,
-    onDelete: () -> Unit
+    onتعطيل: () -> Unit,
+    onحذف: () -> Unit
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(
@@ -434,22 +434,22 @@ private fun ToolCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(tool.name, style = MaterialTheme.typography.titleMedium)
-            Text("State: ${tool.state}")
-            Text("Language: ${tool.language}")
-            Text("Last used: ${lastUsedAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "Not recorded"}")
+            Text("الحالة: ${tool.state}")
+            Text("لغة التنفيذ: ${tool.language}")
+            Text("آخر استخدام: ${lastUsedAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "غير مسجل"}")
             Text(tool.description)
             Text("Input schema: ${tool.inputSchema}")
             Text("Code (${tool.language}): ${tool.code}")
             tool.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = onDisable,
+                    onClick = onتعطيل,
                     enabled = tool.state == ToolState.ACTIVE
                 ) {
-                    Text("Disable")
+                    Text("تعطيل")
                 }
-                OutlinedButton(onClick = onDelete) {
-                    Text("Delete")
+                OutlinedButton(onClick = onحذف) {
+                    Text("حذف")
                 }
             }
         }
