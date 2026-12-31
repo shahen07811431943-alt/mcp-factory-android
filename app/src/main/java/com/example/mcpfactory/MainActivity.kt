@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Text("حالة النفق: " + when { tunnelStatus == "Idle" -> "جاهز"; tunnelStatus == "Starting" -> "جارٍ التشغيل"; tunnelStatus == "Running" -> "متصل"; tunnelStatus == "Stopped" -> "متوقف"; tunnelStatus.startsWith("Error:") -> "خطأ: " + tunnelStatus.removePrefix("Error:"); else -> tunnelStatus })
                     if (tunnelUrl.isNotBlank()) {
-                        Text("عنوان MCP الخارجي: $tunnelUrl/mcp")
+                        Text("عنوان MCP للاتصال: $tunnelUrl/mcp?key=${auth.token}")
                     }
                     Button(
                         onClick = {
@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
                             message = "تم نسخ عنوان MCP ورمز المصادقة"
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("نسخ عنوان MCP ورمز المصادقة") }
+                    ) { Text("نسخ رابط الاتصال إلى Cloud Connect") }
                     Text(
                         "أي شخص يملك هذا العنوان ورمز المصادقة يستطيع استدعاء أدوات MCP في التطبيق. حافظ عليهما سريين.",
                         color = MaterialTheme.colorScheme.error,
