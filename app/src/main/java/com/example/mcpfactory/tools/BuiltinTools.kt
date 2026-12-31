@@ -9,8 +9,9 @@ import kotlinx.serialization.json.*
 import java.io.File
 
 private val McpFactoryJson=Json
-class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runtimes:Map<String,ToolRuntime>,private val androidTools:AndroidTools) {
+class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runtimes:Map<String,ToolRuntime>,private val androidTools:AndroidTools,approval:(String,String)->Boolean) {
  private val httpTools = HttpTools(c)
+ private val binaryTools = BinaryTools(c,registry,approval)
  private val root=File(c.filesDir,"sandbox").apply{mkdirs()}
  private val databasePath=c.getDatabasePath("mcp_factory.db").absolutePath
  fun definitions():JsonArray {
@@ -57,8 +58,10 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
   else->{
    val t=registry.getToolByName(name)?:error("Unknown tool: $name")
    require(t.state==ToolState.ACTIVE){"Tool is not active: $name"}
-   val rt=runtimes[t.language]?:error("Unsupported stored runtime language")
-   rt.run(t.code,a.toString())
+   if(t.language=="binary") binaryTools.run(t,a) else {
+    val rt=runtimes[t.language]?:error("Unsupported stored runtime language")
+    rt.run(t.code,a.toString())
+   }
   }
  }
  private fun executeReadOnlySelect(raw:String):String{
