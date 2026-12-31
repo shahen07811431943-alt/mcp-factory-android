@@ -101,8 +101,9 @@ class BuiltinToolsTest {
                 handler.create(buildJsonObject {
                     put("name", "m2_test_tool")
                     put("description", "M2 instrumentation test tool")
-                    put("test_code", """def run(args):
+                    put("code", """def run(args):
     return 2""")
+                    put("test_code", "assert run({}) == 2")
                 })
                 assertTrue(registry.activeTools().any {
                     it.name == "m2_test_tool" && it.state == ToolState.ACTIVE
