@@ -13,7 +13,7 @@ import io.ktor.server.routing.*
 import kotlinx.serialization.json.*
 import java.util.concurrent.ConcurrentHashMap
 
-class McpServer(c: Context, private val registry: ToolRegistry, private val auth: Auth, approval: (String, String) -> Boolean) {
+class McpServer(\n    c: Context,\n    private val registry: ToolRegistry,\n    private val auth: Auth,\n    approval: (String, String) -> Boolean,\n    private val portProvider: () -> Int = { 8765 }\n) {
     private val python = PythonRuntime(c)
     private val builtins = BuiltinTools(c, registry, python)
     private val factory = CreateToolHandler(registry, python, approval)
@@ -22,7 +22,7 @@ class McpServer(c: Context, private val registry: ToolRegistry, private val auth
 
     fun start() {
         if (engine != null) return
-        engine = embeddedServer(CIO, host = "127.0.0.1", port = 8765) {
+        engine = embeddedServer(CIO, host = "127.0.0.1", port = portProvider().also { require(it in 1024..65535) }) {
             routing {
                 get("/health") { call.respondText("ok") }
                 post("/mcp") {
