@@ -55,14 +55,13 @@ class BuiltinTools(c: Context, private val registry: ToolRegistry, private val p
     }
 
     private fun executeReadOnlySelect(raw: String): String {
-        require(!raw.contains('\\u2028') && !raw.contains('\\u2029')) { "Unicode line separators are not permitted" }
+        require(raw.none { it.code == 0x2028 || it.code == 0x2029 }) { "Unicode line separators are not permitted" }
         val query = raw.trim()
         require(query.isNotEmpty() && query.length <= 10000) { "Query is empty or too long" }
         require(query.startsWith("SELECT", ignoreCase = true)) { "Only SELECT statements are permitted" }
         require(!query.contains(';') && !query.contains("--") && !query.contains("/*") && !query.contains("*/")) {
             "Multiple statements and SQL comments are not permitted"
         }
-        require(!query.contains('\u2028') && !query.contains('\u2029')) { "Unicode line separators are not permitted" }
         require(!Regex("\\b(PRAGMA|ATTACH|DETACH|INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|VACUUM)\\b", RegexOption.IGNORE_CASE).containsMatchIn(query)) {
             "Non-read-only SQL operation detected"
         }
