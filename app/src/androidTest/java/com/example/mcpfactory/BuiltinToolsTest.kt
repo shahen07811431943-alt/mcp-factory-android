@@ -1,0 +1,112 @@
+package com.example.mcpfactory
+
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mcpfactory.factory.CreateToolHandler
+import com.example.mcpfactory.runtime.PythonRuntime
+import com.example.mcpfactory.tools.BuiltinTools
+import com.example.mcpfactory.tools.ToolRegistry
+import com.example.mcpfactory.tools.ToolState
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class BuiltinToolsTest {
+
+    @Test
+    fun execCommandPwdReturnsFilesDirSandbox() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val registry = ToolRegistry(activity)
+                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                val result = tools.call("exec_command", buildJsonObject { put("command", "pwd") })
+                assertEquals(File(activity.filesDir, "sandbox").canonicalPath, result)
+                registry.close()
+            }
+        }
+    }
+
+    @Test
+    fun runPythonEvaluatesSimpleAddition() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val runtime = PythonRuntime(activity)
+                assertEquals("2", runtime.runTool("def run(args):\\n    return 1 + 1", "{}"))
+            }
+        }
+    }
+
+    @Test
+    fun readFileReturnsPreviouslyWrittenContent() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val registry = ToolRegistry(activity)
+                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                val expected = "mcp-read-test"
+                tools.call("write_file", buildJsonObject {
+                    put("path", "read-test.txt")
+                    put("content", expected)
+                })
+                assertEquals(expected, tools.call("read_file", buildJsonObject {
+                    put("path", "read-test.txt")
+                }))
+                registry.close()
+            }
+        }
+    }
+
+    @Test
+    fun writeFilePersistsOnDisk() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val registry = ToolRegistry(activity)
+                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                tools.call("write_file", buildJsonObject {
+                    put("path", "write-test.txt")
+                    put("content", "persisted")
+                })
+                assertTrue(File(activity.filesDir, "sandbox/write-test.txt").isFile)
+                registry.close()
+            }
+        }
+    }
+
+    @Test
+    fun sqlQuerySelectsToolsTableWithoutError() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val registry = ToolRegistry(activity)
+                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                val result = tools.call("sql_query", buildJsonObject {
+                    put("query", "SELECT * FROM tools")
+                })
+                assertTrue(result.startsWith("["))
+                registry.close()
+            }
+        }
+    }
+
+    @Test
+    fun createToolCanBecomeActiveAfterApproval() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val registry = ToolRegistry(activity)
+                val handler = CreateToolHandler(registry, PythonRuntime(activity)) { _, _ -> true }
+                handler.create(buildJsonObject {
+                    put("name", "m2_test_tool")
+                    put("description", "M2 instrumentation test tool")
+                    put("test_code", "def run(args):\\n    return 2")
+                })
+                assertTrue(registry.activeTools().any {
+                    it.name == "m2_test_tool" && it.state == ToolState.ACTIVE
+                })
+                registry.close()
+            }
+        }
+    }
+}
