@@ -14,7 +14,7 @@ class HostConfigTest {
   val c=ApplicationProvider.getApplicationContext<Context>()
   val prefs=c.getSharedPreferences("host_config_test",Context.MODE_PRIVATE)
   prefs.edit().putString("host","127.0.0.1").commit()
-  val registry=ToolRegistry(c);val server=McpServer(c,registry,Auth(c)){_,_->true}
+  val registry=ToolRegistry(c);val server=McpServer(c,registry,Auth(c),{_,_->true},hostProvider={prefs.getString("host","127.0.0.1")?:"127.0.0.1"})
   try {
    prefs.edit().putString("host","0.0.0.0").commit()
    server.start()
