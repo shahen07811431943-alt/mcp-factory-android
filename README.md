@@ -113,6 +113,8 @@ Metadata retrieval, safe .deb extraction, dependency resolution, linker64 execut
 
 ## Security status and limitations
 
+See [docs/SECURITY.md](docs/SECURITY.md) for the threat model and v2.0 isolation plan.
+
 - Loopback binding and bearer-token authentication limit the server to local clients with the token. The token is a local access credential; do not share it publicly.
 - File APIs enforce an app-private sandbox path boundary. This does not constrain Python code.
 - Dynamic Python is currently executed by Chaquopy inside the application process. The approval dialog is a consent gate, not an OS sandbox. Python code may be able to access app-process capabilities, including files and network access available to the app. Do not execute untrusted code.
