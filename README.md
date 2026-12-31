@@ -1,4 +1,6 @@
-# MCP Tool Factory Android
+# MCP Tool Factory Android v1.0.0
+
+<sub>Experimental release candidate — build and device validation pending.</sub>
 
 An Android application that exposes a local MCP server over loopback. The Android app is the tool host; an external AI client connects to it as an MCP client. The cloud model is not embedded in the APK.
 
@@ -71,6 +73,9 @@ The script initializes the protocol, verifies all six built-ins, requests creati
 - [Testing](docs/TESTING.md)
 - [Security](docs/SECURITY.md)
 - [External access](docs/EXTERNAL_ACCESS.md)
+- [Release notes v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
 
 ## External access
 
