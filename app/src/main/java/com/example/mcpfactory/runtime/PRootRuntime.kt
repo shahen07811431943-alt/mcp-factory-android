@@ -221,7 +221,7 @@ class PRootRuntime(
                 var entry = tar.nextTarEntry
                 while (entry != null) {
                     val archiveName = entry.name
-                    require(archiveName.isNotBlank() && !archiveName.startsWith("/") && !archiveName.contains('\\u0000')) {
+                    require(archiveName.isNotBlank() && !archiveName.startsWith("/") && archiveName.indexOf(0.toChar()) < 0) {
                         "Unsafe Alpine archive path: absolute, empty, or invalid entry"
                     }
                     // Tar archives may legitimately encode paths containing harmless
