@@ -31,7 +31,9 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
    Triple("http_clear_proxy","Remove the configured HTTP proxy.", """{"type":"object","properties":{}}"""),
    Triple("http_get_user_agent","Return the configured HTTP User-Agent.", """{"type":"object","properties":{}}"""),
    Triple("http_set_user_agent","Set the HTTP User-Agent.", """{"type":"object","properties":{"value":{"type":"string"}},"required":["value"]}"""),
-   Triple("install_binary_tool","Install a Termux ARM64 package and register its executable as an MCP tool after user approval.", """{"type":"object","properties":{"package_name":{"type":"string"}},"required":["package_name"]}"""),\n   Triple("install_binary_from_url","Install an HTTPS binary/archive after mandatory SHA-256 verification and user approval.", """{"type":"object","properties":{"url":{"type":"string"},"name":{"type":"string"},"sha256":{"type":"string"}},"required":["url","name","sha256"]}"""),\n   Triple("send_notification","Post an Android notification.", """{"type":"object","properties":{"title":{"type":"string"},"body":{"type":"string"}},"required":["title","body"]}"""),
+   Triple("install_binary_tool","Install a Termux ARM64 package and register its executable as an MCP tool after user approval.", """{"type":"object","properties":{"package_name":{"type":"string"}},"required":["package_name"]}"""),
+   Triple("install_binary_from_url","Install an HTTPS binary/archive after mandatory SHA-256 verification and user approval.", """{"type":"object","properties":{"url":{"type":"string"},"name":{"type":"string"},"sha256":{"type":"string"}},"required":["url","name","sha256"]}"""),
+   Triple("send_notification","Post an Android notification.", """{"type":"object","properties":{"title":{"type":"string"},"body":{"type":"string"}},"required":["title","body"]}"""),
    Triple("get_device_info","Read basic Android device information.", """{"type":"object","properties":{}}"""),
    Triple("list_installed_apps","List installed package identifiers.", """{"type":"object","properties":{}}"""),
    Triple("vibrate","Request device vibration.", """{"type":"object","properties":{"milliseconds":{"type":"integer"}},"required":["milliseconds"]}"""),
@@ -42,9 +44,12 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
   return JsonArray(specs.map{(n,d,s)->buildJsonObject{put("name",n);put("description",d);put("inputSchema",McpFactoryJson.parseToJsonElement(s))}})
  }
  fun call(name:String,a:JsonObject):String=when(name){
-  "exec_command"->when(a["command"]?.jsonPrimitive?.content){"pwd"->root.canonicalPath;"ls"->root.list()?.sorted()?.joinToString("\n").orEmpty();"cat"->safe(a["path"]?.jsonPrimitive?.content?: "").readText(Charsets.UTF_8);"echo"->a["text"]?.jsonPrimitive?.content.orEmpty();"uname"->"Android";else->error("Command is not allowed")}
+  "exec_command"->when(a["command"]?.jsonPrimitive?.content){"pwd"->root.canonicalPath;"ls"->root.list()?.sorted()?.joinToString("
+").orEmpty();"cat"->safe(a["path"]?.jsonPrimitive?.content?: "").readText(Charsets.UTF_8);"echo"->a["text"]?.jsonPrimitive?.content.orEmpty();"uname"->"Android";else->error("Command is not allowed")}
   "run_python"->runtimes.getValue("python").run(a["code"]?.jsonPrimitive?.content?: "","{}")
-  "http_request","http_download","http_upload","http_set_cookie","http_clear_cookies","http_set_proxy","http_clear_proxy","http_get_user_agent","http_set_user_agent"->httpTools.call(name,a)\n  "install_binary_tool"->binaryTools.installBinary(a["package_name"]?.jsonPrimitive?.content?:error("Missing package_name"))\n  "install_binary_from_url"->binaryTools.installFromUrl(a["url"]?.jsonPrimitive?.content?:error("Missing url"),a["name"]?.jsonPrimitive?.content?:error("Missing name"),a["sha256"]?.jsonPrimitive?.content?:error("Missing sha256"))
+  "http_request","http_download","http_upload","http_set_cookie","http_clear_cookies","http_set_proxy","http_clear_proxy","http_get_user_agent","http_set_user_agent"->httpTools.call(name,a)
+  "install_binary_tool"->binaryTools.installBinary(a["package_name"]?.jsonPrimitive?.content?:error("Missing package_name"))
+  "install_binary_from_url"->binaryTools.installFromUrl(a["url"]?.jsonPrimitive?.content?:error("Missing url"),a["name"]?.jsonPrimitive?.content?:error("Missing name"),a["sha256"]?.jsonPrimitive?.content?:error("Missing sha256"))
   "send_notification"->androidTools.sendNotification(a["title"]?.jsonPrimitive?.content?: "",a["body"]?.jsonPrimitive?.content?: "")
   "get_device_info"->androidTools.getDeviceInfo()
   "list_installed_apps"->androidTools.listInstalledApps()
