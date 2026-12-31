@@ -12,6 +12,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.HttpUrl
+import okhttp3.toHttpUrlOrNull
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
@@ -137,10 +138,12 @@ class HttpClient(context: Context) {
             .readTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
             .writeTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
             .callTimeout((timeoutSeconds * 2L).coerceAtMost(240L), TimeUnit.SECONDS)
-            .dns(Dns { host ->
-                val addresses = Dns.SYSTEM.lookup(host)
-                if (!allowPrivate) addresses.forEach(::requirePublicAddress)
-                addresses
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<java.net.InetAddress> {
+                    val addresses = Dns.SYSTEM.lookup(hostname)
+                    if (!allowPrivate) addresses.forEach(::requirePublicAddress)
+                    return addresses
+                }
             })
         val rawProxy = preferences.getString("proxy_url", null)
         if (!rawProxy.isNullOrBlank()) {
@@ -203,10 +206,10 @@ class HttpClient(context: Context) {
         override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
             val editor = prefs.edit()
             cookies.forEach { cookie ->
-                val key = COOKIE_PREFIX + cookie.domain()
+                val key = COOKIE_PREFIX + cookie.domain
                 val existing = prefs.getStringSet(key, emptySet()).orEmpty().toMutableSet()
-                existing.removeAll { it.substringBefore(';').substringBefore('=') == cookie.name() }
-                existing.add("${cookie.name()}=${cookie.value()}; Domain=${cookie.domain()}; Path=${cookie.path()}")
+                existing.removeAll { it.substringBefore(';').substringBefore('=') == cookie.name }
+                existing.add("${cookie.name()}=${cookie.value}; Domain=${cookie.domain()}; Path=${cookie.path}")
                 editor.putStringSet(key, existing)
             }
             editor.apply()
@@ -242,4 +245,4 @@ class HttpClient(context: Context) {
 }
 
 private fun String.toHttpUrlOrNullCompat(): HttpUrl? =
-    runCatching { okhttp3.HttpUrl.get(this) }.getOrNull()
+    runCatching { this.toHttpUrlOrNull() }.getOrNull()
