@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Text(if (running) "إيقاف خادم MCP" else "تشغيل خادم MCP")
                     }
-                    Text("النفق التلقائي: $tunnelStatus")
+                    Text("حالة النفق: " + when { tunnelStatus == "Idle" -> "جاهز"; tunnelStatus == "Starting" -> "جارٍ التشغيل"; tunnelStatus == "Running" -> "متصل"; tunnelStatus == "Stopped" -> "متوقف"; tunnelStatus.startsWith("Error:") -> "خطأ: " + tunnelStatus.removePrefix("Error:"); else -> tunnelStatus })
                     if (tunnelUrl.isNotBlank()) {
                         Text("عنوان MCP الخارجي: $tunnelUrl/mcp")
                     }
@@ -211,11 +211,11 @@ class MainActivity : ComponentActivity() {
                     when (selectedTab) {
                         0 -> {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("الكل", "النشطة", "المرفوضة", "المعطّلة").forEach { state ->
+                                listOf("ALL" to "الكل", "ACTIVE" to "النشطة", "REJECTED" to "المرفوضة", "DISABLED" to "المعطّلة").forEach { (state, label) ->
                                     FilterChip(
                                         selected = filter == state,
                                         onClick = { filter = state },
-                                        label = { Text(state) }
+                                        label = { Text(label) }
                                     )
                                 }
                             }
