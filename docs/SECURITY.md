@@ -44,3 +44,8 @@ The Quick Tunnel forwards public HTTPS traffic to the app's loopback MCP endpoin
 ## HTTP client restrictions
 
 HTTP tools accept HTTP and HTTPS only. DNS results are checked against local/private/reserved address ranges before requests and on redirects. The OkHttp DNS resolver repeats the address check at connection time. Request and response limits are 10 MB; downloads and uploads are capped at 500 MB. Proxy use is disabled by the SSRF guard unless `allow_private=true` is explicitly set, because remote proxies may resolve hosts outside the device. Cookies and proxy configuration are stored in app-private SharedPreferences. These controls reduce SSRF exposure but are not a substitute for a dedicated network egress policy.
+
+
+## Binary installation
+
+Binary installation is approval-gated, limited to ARM64 Termux packages, and checks each package's SHA-256 from the package index before extraction. External URL installation requires HTTPS and a caller-supplied SHA-256. Extracted files are restricted to executable and shared-library paths; symlinks are not installed. This is not a complete package manager: package signatures, all dependency alternatives, package conflicts, ABI portability, and all package layouts are not covered. Executables run in the app process context through linker64 and are not sandboxed. Do not install packages from untrusted sources.

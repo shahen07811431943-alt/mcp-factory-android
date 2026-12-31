@@ -152,3 +152,10 @@ Example `tools/call` arguments for a public HTTPS GET:
 ```
 
 Private, loopback, link-local, and selected reserved IP ranges are blocked by default, redirects are checked again, response bodies are limited to 10 MB, and downloads are limited to 500 MB. Proxy use requires explicit `allow_private=true` because the app cannot verify how a remote proxy resolves destination addresses. Only use a proxy you trust. HTTP tools have not yet been validated against live endpoints.
+
+
+## Binary package tools (M26)
+
+The MCP server now exposes `install_binary_tool` for the Termux aarch64 package index and `install_binary_from_url` for HTTPS artifacts with a mandatory SHA-256. Installation requires an on-device approval dialog. A successful executable is registered as `binary_<name>`; invoke it with an `arguments` string array, never a shell command.
+
+This implementation is ARM64-only and uses the Termux main repository metadata. It is not a universal Android/Linux package manager. Package dependency alternatives, package signatures, symlink-heavy packages, and non-Termux ABI compatibility are not fully handled. Packages such as ffmpeg and ImageMagick require device-specific verification before being considered supported.
