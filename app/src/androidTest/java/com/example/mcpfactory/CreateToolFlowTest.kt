@@ -80,7 +80,7 @@ class CreateToolFlowTest {
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
                 val python = PythonRuntime(activity)
-                val factory = CreateToolHandler(registry, python) { _, _ -> true }
+                val factory = CreateToolHandler(registry, mapOf("python" to python, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())) { _, _ -> true }
 
                 factory.create(buildJsonObject {
                     put("name", "broken_tool")
