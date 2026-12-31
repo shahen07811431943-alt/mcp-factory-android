@@ -4,6 +4,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mcpfactory.factory.CreateToolHandler
 import com.example.mcpfactory.runtime.PythonRuntime
+import com.example.mcpfactory.runtime.JavaScriptRuntime
+import com.example.mcpfactory.runtime.ShellRuntime
 import com.example.mcpfactory.tools.BuiltinTools
 import com.example.mcpfactory.tools.ToolRegistry
 import com.example.mcpfactory.tools.ToolState
@@ -24,8 +26,8 @@ class CreateToolFlowTest {
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
                 val python = PythonRuntime(activity)
-                val factory = CreateToolHandler(registry, python) { _, _ -> true }
-                val builtins = BuiltinTools(activity, registry, python)
+                val factory = CreateToolHandler(registry, mapOf("python" to python, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())) { _, _ -> true }
+                val builtins = BuiltinTools(activity, registry, mapOf("python" to python, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()))
 
                 factory.create(buildJsonObject {
                     put("name", "add_numbers")
