@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -97,8 +100,9 @@ class MainActivity : ComponentActivity() {
                     audit = registry.recentAudit(100)
                 }
 
+                SelectionContainer {
                 Column(
-                    Modifier.fillMaxSize().padding(16.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("مصنع أدوات MCP", style = MaterialTheme.typography.headlineMedium)
@@ -225,11 +229,10 @@ class MainActivity : ComponentActivity() {
                             if (visibleTools.isEmpty()) {
                                 Text("لا توجد أدوات ضمن هذا التصنيف.")
                             } else {
-                                LazyColumn(
-                                    modifier = Modifier.weight(1f),
+                                Column(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    items(visibleTools, key = { it.name }) { tool ->
+                                    visibleTools.forEach { tool ->
                                         ToolCard(
                                             tool = tool,
                                             lastUsedAt = audit.firstOrNull {
@@ -256,7 +259,7 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    items(audit, key = { it.id }) { event ->
+                                    audit.forEach { event ->
                                         Card(Modifier.fillMaxWidth()) {
                                             Column(Modifier.padding(10.dp)) {
                                                 Text("#${event.id}  ${event.event}", style = MaterialTheme.typography.titleSmall)
@@ -360,6 +363,7 @@ class MainActivity : ComponentActivity() {
                     }
                     if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.padding(bottom = 2.dp))
+                }
                 }
               }
             }
