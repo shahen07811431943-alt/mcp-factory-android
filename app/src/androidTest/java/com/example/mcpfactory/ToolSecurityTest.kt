@@ -4,6 +4,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.mcpfactory.runtime.PythonRuntime
 import com.example.mcpfactory.tools.BuiltinTools
+import com.example.mcpfactory.tools.AndroidTools
+import com.example.mcpfactory.runtime.JavaScriptRuntime
+import com.example.mcpfactory.runtime.ShellRuntime
 import com.example.mcpfactory.tools.ToolRecord
 import com.example.mcpfactory.tools.ToolRegistry
 import com.example.mcpfactory.tools.ToolState
@@ -20,7 +23,7 @@ class ToolSecurityTest {
     fun execCommandRejectsAbsoluteSensitivePathsAndSymlinkEscape() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val registry = ToolRegistry(context)
-        val tools = BuiltinTools(context, registry, PythonRuntime(context))
+        val tools = BuiltinTools(context, registry, mapOf("python" to PythonRuntime(context), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()), AndroidTools(context, registry) { _, _ -> true }) { _, _ -> true }
         for (path in listOf("/etc/passwd", "/proc/self/environ")) {
             var rejected = false
             try {
