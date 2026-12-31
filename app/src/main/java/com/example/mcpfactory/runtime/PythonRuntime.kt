@@ -49,7 +49,7 @@ class PythonRuntime(context: Context) : PythonRunner, ToolRuntime {
     override fun run(code: String, argsJson: String): String = runTool(code, argsJson)
 
     override fun test(code: String, testCode: String): Boolean = try {
-        run("$code\\n$testCode")
+        run("$code\n$testCode")
         true
     } catch (_: Exception) {
         false
