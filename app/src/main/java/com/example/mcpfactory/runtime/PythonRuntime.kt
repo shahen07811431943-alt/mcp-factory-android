@@ -23,7 +23,7 @@ class PythonRuntime(c: Context) {
         require(argumentsJson.length <= 100000) { "Tool arguments are too large" }
         val python = Python.getInstance()
         val module = python.getModule("types").callAttr("ModuleType", "mcp_dynamic_tool")
-        val globals = module.getAttr("__dict__")
+        val globals = module.get("__dict__")
         python.getModule("builtins").callAttr("exec", code, globals)
         val arguments = python.getModule("json").callAttr("loads", argumentsJson)
         val result = module.callAttr("run", arguments)
