@@ -1,5 +1,8 @@
 name: Android APK
 on:
+  push:
+    branches:
+      - feat/initial-implementation
   workflow_dispatch:
 
 concurrency:
@@ -34,12 +37,35 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build app and instrumentation test APKs
+        run: gradle --no-daemon --stacktrace assembleDebug assembleDebugAndroidTest
+      - name: Verify generated APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_APK="app/build/outputs/apk/debug/app-debug.apk"
+          TEST_APK="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          test -s "$APP_APK"
+          test -s "$TEST_APK"
+          test "$(stat -c%s "$APP_APK")" -gt 1048576
+          unzip -t "$APP_APK" >/dev/null
+          unzip -t "$TEST_APK" >/dev/null
+          unzip -Z1 "$APP_APK" | grep -qx 'AndroidManifest.xml'
+          unzip -Z1 "$APP_APK" | grep -qx 'classes.dex'
+          unzip -Z1 "$TEST_APK" | grep -qx 'AndroidManifest.xml'
+          unzip -Z1 "$TEST_APK" | grep -qx 'classes.dex'
+          echo "App APK bytes: $(stat -c%s "$APP_APK")"
+          echo "Instrumentation APK bytes: $(stat -c%s "$TEST_APK")"
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-androidTest-apk
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
           retention-days: 14
       - name: Prepare release signing key
@@ -49,7 +75,7 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Build signed release APK
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon --stacktrace assembleRelease
       - name: Verify release APK signature
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
         run: $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
