@@ -78,6 +78,7 @@ dependencies {
     implementation("io.ktor:ktor-server-cio-jvm:2.3.12")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.mozilla:rhino:1.7.15")
+    implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     implementation("androidx.sqlite:sqlite-ktx:2.4.0")
