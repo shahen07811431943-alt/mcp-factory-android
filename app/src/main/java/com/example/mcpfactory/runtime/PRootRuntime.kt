@@ -83,7 +83,7 @@ class PRootRuntime(
         return runInRoot(listOf("/opt/mcp-venv/bin/pip", "install", "--disable-pip-version-check", spec), 300)
     }
 
-    fun isInstalled(): Boolean = initialized && rootfs.isDirectory && prootBin.isFile
+    fun isInstalled(): Boolean = rootfs.isDirectory && File(rootfs, "opt/mcp-venv/bin/python").isFile && prootBin.isFile
 
     private fun ensurePython() {
         if (initialized && File(rootfs, "opt/mcp-venv/bin/python").isFile) return
@@ -165,8 +165,16 @@ class PRootRuntime(
                         entry.isDirectory -> output.mkdirs()
                         entry.isSymbolicLink -> {
                             output.parentFile?.mkdirs()
+                            val linkTarget = Paths.get(entry.linkName)
+                            val resolvedTarget = if (linkTarget.isAbsolute) {
+                                base.toPath().resolve(linkTarget.toString().removePrefix("/"))
+                            } else {
+                                output.parentFile.toPath().resolve(linkTarget)
+                            }.normalize()
+                            require(resolvedTarget.startsWith(base.toPath())) { "Alpine symlink escapes rootfs" }
                             runCatching { Files.deleteIfExists(output.toPath()) }
-                            Files.createSymbolicLink(output.toPath(), Paths.get(entry.linkName))
+                            val relativeTarget = output.parentFile.toPath().relativize(resolvedTarget)
+                            Files.createSymbolicLink(output.toPath(), relativeTarget)
                         }
                         entry.isFile -> {
                             output.parentFile?.mkdirs()

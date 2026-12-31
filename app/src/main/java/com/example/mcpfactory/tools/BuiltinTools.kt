@@ -45,8 +45,7 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
   return JsonArray(specs.map{(n,d,s)->buildJsonObject{put("name",n);put("description",d);put("inputSchema",McpFactoryJson.parseToJsonElement(s))}})
  }
  fun call(name:String,a:JsonObject):String=when(name){
-  "exec_command"->when(a["command"]?.jsonPrimitive?.content){"pwd"->root.canonicalPath;"ls"->root.list()?.sorted()?.joinToString("
-").orEmpty();"cat"->safe(a["path"]?.jsonPrimitive?.content?: "").readText(Charsets.UTF_8);"echo"->a["text"]?.jsonPrimitive?.content.orEmpty();"uname"->"Android";else->error("Command is not allowed")}
+  "exec_command"->when(a["command"]?.jsonPrimitive?.content){"pwd"->root.canonicalPath;"ls"->root.list()?.sorted()?.joinToString("\n").orEmpty();"cat"->safe(a["path"]?.jsonPrimitive?.content?: "").readText(Charsets.UTF_8);"echo"->a["text"]?.jsonPrimitive?.content.orEmpty();"uname"->"Android";else->error("Command is not allowed")}
   "run_python"->runtimes.getValue("python").run(a["code"]?.jsonPrimitive?.content?: "","{}")
   "http_request","http_download","http_upload","http_set_cookie","http_clear_cookies","http_set_proxy","http_clear_proxy","http_get_user_agent","http_set_user_agent"->httpTools.call(name,a)
   "install_binary_tool"->binaryTools.installBinary(a["package_name"]?.jsonPrimitive?.content?:error("Missing package_name"))
