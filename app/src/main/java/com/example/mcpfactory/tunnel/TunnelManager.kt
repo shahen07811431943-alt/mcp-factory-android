@@ -97,40 +97,11 @@ class CloudflaredTunnel(context: Context) {
     }
 
     private fun ensureBinary(): File {
-        val target = File(appContext.filesDir, "cloudflared")
-        if (target.isFile && sha256(target) == ARM64_SHA256) {
-            target.setExecutable(true, true)
-            return target
-        }
-        target.delete()
-        val temp = File(appContext.cacheDir, "cloudflared.download")
-        val connection = URL(ARM64_URL).openConnection() as HttpURLConnection
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 30_000
-        connection.instanceFollowRedirects = true
-        try {
-            connection.connect()
-            check(connection.responseCode in 200..299) { "Cloudflared download HTTP ${connection.responseCode}" }
-            check(connection.contentLengthLong in 1..MAX_BINARY_BYTES) { "Unexpected Cloudflared binary size" }
-            connection.inputStream.use { input ->
-                FileOutputStream(temp).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var total = 0L
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        check(total <= MAX_BINARY_BYTES) { "Cloudflared binary exceeds size limit" }
-                        output.write(buffer, 0, count)
-                    }
-                }
-            }
-        } finally {
-            connection.disconnect()
-        }
-        check(sha256(temp) == ARM64_SHA256) { "Cloudflared SHA-256 verification failed" }
-        check(temp.renameTo(target)) { "Unable to install Cloudflared binary" }
-        check(target.setExecutable(true, true)) { "Unable to mark Cloudflared executable" }
+        // Use PackageManager-extracted nativeLibraryDir: filesDir may be mounted noexec.
+        val target = File(appContext.applicationInfo.nativeLibraryDir, "libcloudflared.so")
+        check(target.isFile) { "Cloudflared Android executable is missing from the APK. Reinstall the latest build." }
+        check(sha256(target) == ARM64_SHA256) { "Packaged Cloudflared SHA-256 verification failed" }
+        check(target.canExecute()) { "Android did not mark the packaged Cloudflared executable as executable" }
         return target
     }
 
