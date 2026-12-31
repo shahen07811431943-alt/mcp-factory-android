@@ -7,7 +7,7 @@ plugins {
 android {
  namespace="com.example.mcpfactory"
  compileSdk=35
- defaultConfig { applicationId="com.example.mcpfactory"; minSdk=26; targetSdk=35; versionCode=1; versionName="1.0.0" }
+ defaultConfig { applicationId="com.example.mcpfactory"; minSdk=26; targetSdk=35; versionCode=1; versionName="1.0.0"; ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_17; targetCompatibility=JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget="17" }
  buildFeatures { compose=true }
