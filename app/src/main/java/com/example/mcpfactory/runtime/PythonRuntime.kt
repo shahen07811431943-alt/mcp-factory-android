@@ -28,7 +28,7 @@ class PythonRuntime(context: Context) {
             _mcp_result = _mcp_stdout.getvalue()
         """.trimIndent()
         python.getModule("builtins").callAttr("exec", wrapper, globals)
-        val output = globals.get("_mcp_result").toString()
+        val output = globals.callAttr("get", "_mcp_result").toString()
         return output.trimEnd().ifEmpty { "Python code completed" }
     }
 
