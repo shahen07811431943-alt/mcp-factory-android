@@ -299,7 +299,7 @@ class BinaryTools(
         binDir.mkdirs()
         libDir.mkdirs()
         val archive = File(appContext.cacheDir, "external-$name.download")
-        try {
+        return try {
             installer.downloadDeb(url, archive)
             check(installer.verifySha256(archive, sha256)) { "SHA-256 mismatch; installation cancelled" }
             val extracted = when {
