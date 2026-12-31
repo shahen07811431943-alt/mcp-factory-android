@@ -228,8 +228,8 @@ class PRootRuntime(
                     // dot segments. Normalize them, then enforce the canonical root
                     // boundary instead of rejecting every occurrence of "..".
                     val normalized = Paths.get(archiveName).normalize()
-                    require(!normalized.isAbsolute && normalized.nameCount > 0 &&
-                        normalized.getName(0).toString() != "..") {
+                    require(normalized.isAbsolute().not() && normalized.nameCount > 0 &&
+                        normalized.getName(0).toString().equals("..").not()) {
                         "Unsafe Alpine archive path entry: $archiveName"
                     }
                     val relative = normalized.toString()
