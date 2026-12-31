@@ -3,7 +3,6 @@ package com.example.mcpfactory
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.appcompat.app.AlertDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,7 +54,7 @@ class MainActivity : ComponentActivity() {
             if (isFinishing || isDestroyed) {
                 latch.countDown()
             } else {
-                AlertDialog.Builder(this)
+                android.app.AlertDialog.Builder(this)
                     .setTitle("Approve tool activation?")
                     .setMessage(
                         "Tool: " + name + "\n\nDescription: " + description +
