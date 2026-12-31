@@ -50,6 +50,17 @@ class ToolSecurityTest {
     }
 
     @Test
+    fun dynamicPythonToolReceivesJsonArguments() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val runtime = PythonRuntime(context)
+        val result = runtime.runTool(
+            "def run(args):\\n    return args['a'] + args['b']",
+            """{"a":2,"b":3}"""
+        )
+        assertTrue("Dynamic run(args) must receive decoded JSON arguments", result == "5")
+    }
+
+    @Test
     fun sqlQueryReadsActualToolsTableAndRejectsUnicodeSeparators() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val registry = ToolRegistry(context)
