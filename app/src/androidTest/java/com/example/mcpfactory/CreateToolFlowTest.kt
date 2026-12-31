@@ -27,7 +27,7 @@ class CreateToolFlowTest {
                 val registry = ToolRegistry(activity)
                 val python = PythonRuntime(activity)
                 val factory = CreateToolHandler(registry, mapOf("python" to python, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())) { _, _ -> true }
-                val builtins = BuiltinTools(activity, registry, mapOf("python" to python, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()))
+                val builtins = BuiltinTools(activity, registry, mapOf("python" to python, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()), com.example.mcpfactory.tools.AndroidTools(activity, registry) { _, _ -> true }) { _, _ -> true }
 
                 factory.create(buildJsonObject {
                     put("name", "add_numbers")
@@ -54,8 +54,8 @@ class CreateToolFlowTest {
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
                 val python = PythonRuntime(activity)
-                val factory = CreateToolHandler(registry, python) { _, _ -> true }
-                val builtins = BuiltinTools(activity, registry, python)
+                val factory = CreateToolHandler(registry, mapOf("python" to python, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())) { _, _ -> true }
+                val builtins = BuiltinTools(activity, registry, mapOf("python" to python, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()), com.example.mcpfactory.tools.AndroidTools(activity, registry) { _, _ -> true }) { _, _ -> true }
 
                 factory.create(buildJsonObject {
                     put("name", "add_numbers_get")
