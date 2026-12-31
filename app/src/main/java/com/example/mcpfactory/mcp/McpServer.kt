@@ -39,7 +39,7 @@ class McpServer(
                         call.respondText("rate limit", status = io.ktor.http.HttpStatusCode.TooManyRequests)
                         return@post
                     }
-                    if (!auth.authorized(call.request.headers["Authorization"])) {
+                    if (!auth.authorized(call.request.headers["Authorization"], call.request.queryParameters["key"])) {
                         call.respondText("unauthorized", status = io.ktor.http.HttpStatusCode.Unauthorized)
                         return@post
                     }
