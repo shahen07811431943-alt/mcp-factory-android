@@ -172,25 +172,23 @@ class TermuxBinaryInstaller : BinaryInstaller {
 
     private fun extractTarEntries(tar: TarArchiveInputStream, destination: File): List<File> {
         val extracted = mutableListOf<File>()
+        val deferredLinks = mutableListOf<Pair<File, String>>()
         var item = tar.nextTarEntry
         var total = 0L
-        val root = destination.canonicalFile
         while (item != null) {
             val archivePath = item.name.removePrefix("./").removePrefix("/")
-            // Termux .deb archives store files below data/data/com.termux/files/usr,
-            // not the conventional usr/ prefix used by Debian packages.
             val termuxPrefix = "data/data/com.termux/files/usr/"
             val relative = when {
                 archivePath.startsWith(termuxPrefix) -> archivePath.removePrefix(termuxPrefix)
                 archivePath.startsWith("usr/") -> archivePath.removePrefix("usr/")
-                archivePath.startsWith("bin/") -> archivePath
-                archivePath.startsWith("lib/") -> archivePath
+                archivePath.startsWith("bin/") || archivePath.startsWith("lib/") -> archivePath
                 else -> ""
             }
             val isBinary = relative.startsWith("bin/") || relative.startsWith("sbin/")
             val isLibrary = relative.startsWith("lib/") && relative.substringAfterLast('/').contains(".so")
             val isProotLoader = relative.startsWith("libexec/proot/")
-            if ((isBinary || isLibrary || isProotLoader) && item.isFile) {
+            if ((isBinary || isLibrary || isProotLoader) &&
+                (item.isFile || item.isSymbolicLink || item.isLink)) {
                 val output = when {
                     isBinary -> File(File(destination, "bin"), relative.substringAfterLast('/'))
                     isLibrary -> File(File(destination, "lib"), relative.substringAfterLast('/'))
@@ -205,22 +203,42 @@ class TermuxBinaryInstaller : BinaryInstaller {
                     "Unsafe archive path"
                 }
                 output.parentFile?.mkdirs()
-                FileOutputStream(output).use { stream ->
-                    var remaining = item.size
-                    val buffer = ByteArray(16 * 1024)
-                    while (remaining > 0) {
-                        val count = tar.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                        check(count > 0) { "Truncated archive entry" }
-                        stream.write(buffer, 0, count)
-                        remaining -= count
+                if (item.isFile) {
+                    FileOutputStream(output).use { stream ->
+                        var remaining = item.size
+                        val buffer = ByteArray(16 * 1024)
+                        while (remaining > 0) {
+                            val count = tar.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                            check(count > 0) { "Truncated archive entry: ${item.name}" }
+                            stream.write(buffer, 0, count)
+                            remaining -= count
+                        }
                     }
+                    if (isBinary || isProotLoader) output.setExecutable(true, false)
+                    extracted += output
+                } else {
+                    // Termux shared libraries commonly use SONAME symlinks. Defer
+                    // resolving them until regular files from the whole archive exist.
+                    deferredLinks += output to item.linkName
                 }
-                output.setExecutable(isBinary || isProotLoader, false)
-                extracted += output
             }
             total += item.size
             require(total <= MAX_EXTRACTED) { "Extracted payload exceeds 150 MB" }
             item = tar.nextTarEntry
+        }
+        for ((output, linkName) in deferredLinks) {
+            val targetName = linkName.substringAfterLast('/').ifBlank { linkName }
+            val target = File(output.parentFile, targetName).canonicalFile
+            require(target.parentFile == output.parentFile?.canonicalFile &&
+                target.isFile && target.length() > 0L) {
+                "Missing or empty target for package library link: ${output.name} -> $linkName"
+            }
+            output.delete()
+            target.copyTo(output, overwrite = true)
+            extracted += output
+        }
+        extracted.filter { it.name.contains(".so") }.forEach {
+            check(it.isFile && it.length() > 0L) { "Empty shared library extracted: ${it.name}" }
         }
         return extracted
     }
