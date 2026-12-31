@@ -35,9 +35,12 @@ class BuiltinToolsTest {
     fun runPythonEvaluatesSimpleAddition() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val runtime = PythonRuntime(activity)
-                assertEquals("2", runtime.runTool("""def run(args):
-    return 1 + 1""", "{}"))
+                val registry = ToolRegistry(activity)
+                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                assertEquals("2", tools.call("run_python", buildJsonObject {
+                    put("code", "print(1 + 1)")
+                }).trim())
+                registry.close()
             }
         }
     }
