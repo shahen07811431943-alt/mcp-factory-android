@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Diagnose KVM availability
+        run: ls -l /dev/kvm || true
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,4 +34,20 @@ jobs:
           api-level: 30
           arch: x86_64
           profile: pixel_2
-          script: ./gradlew connectedDebugAndroidTest
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot
+          script: |
+            mkdir -p build/smoke-diagnostics
+            set +e
+            ./gradlew connectedDebugAndroidTest
+            RESULT=$?
+            adb logcat -d -v threadtime > build/smoke-diagnostics/logcat.txt || true
+            adb shell dumpsys activity activities > build/smoke-diagnostics/activities.txt || true
+            exit $RESULT
+      - name: Upload emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-diagnostics
+          path: build/smoke-diagnostics/
+          if-no-files-found: warn
