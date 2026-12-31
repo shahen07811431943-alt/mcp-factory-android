@@ -26,8 +26,13 @@ class ErrorHandlingTest {
  }
  @Test fun javascriptTestTimeoutIsRejected() {
   val c=ApplicationProvider.getApplicationContext<Context>();val r=ToolRegistry(c)
-  val f=CreateToolHandler(r,mapOf("python" to PythonRuntime(c),"javascript" to JavaScriptRuntime(),"shell" to ShellRuntime())){_,_->true}
-  f.create(buildJsonObject{put("name","error_timeout_tool");put("description","timeout");put("language","javascript");put("code","function run(args){return 1;}");put("test_code","while(true) {}")})
+  val slow=object:ToolRuntime {
+   override val language="javascript"
+   override fun run(code:String,argsJson:String)="ok"
+   override fun test(code:String,testCode:String):Boolean { Thread.sleep(35_000); return true }
+  }
+  val f=CreateToolHandler(r,mapOf("python" to PythonRuntime(c),"javascript" to slow,"shell" to ShellRuntime())){_,_->true}
+  f.create(buildJsonObject{put("name","error_timeout_tool");put("description","timeout");put("language","javascript");put("code","placeholder");put("test_code","wait")})
   assertEquals(ToolState.REJECTED,r.getToolByName("error_timeout_tool")?.state)
   assertTrue(r.getToolByName("error_timeout_tool")?.error.orEmpty().contains("30 seconds"))
   r.close()
