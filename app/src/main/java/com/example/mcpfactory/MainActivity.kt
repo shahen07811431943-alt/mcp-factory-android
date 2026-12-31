@@ -15,7 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api\nimport androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,7 +39,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-@OptIn(ExperimentalMaterial3Api::class)\nclass MainActivity : ComponentActivity() {
+@OptIn(ExperimentalMaterial3Api::class)
+class MainActivity : ComponentActivity() {
     private lateinit var server: McpServer
     private lateinit var auth: Auth
     private lateinit var registry: ToolRegistry
@@ -53,7 +55,8 @@ import java.util.concurrent.atomic.AtomicBoolean
             this,
             registry,
             auth,
-            ::requestToolApproval
+            ::requestToolApproval,
+            hostProvider = { preferences.getString("host", "127.0.0.1") ?: "127.0.0.1" }
         ) { preferences.getInt("port", 8765) }
 
         setContent {
@@ -64,6 +67,7 @@ import java.util.concurrent.atomic.AtomicBoolean
                 var audit by remember { mutableStateOf(registry.recentAudit(100)) }
                 var filter by remember { mutableStateOf("ALL") }
                 var portText by remember { mutableStateOf(preferences.getInt("port", 8765).toString()) }
+                var hostText by remember { mutableStateOf(preferences.getString("host", "127.0.0.1") ?: "127.0.0.1") }
                 var token by remember { mutableStateOf(auth.token) }
                 var message by remember { mutableStateOf("") }
 
@@ -77,7 +81,7 @@ import java.util.concurrent.atomic.AtomicBoolean
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("MCP Tool Factory", style = MaterialTheme.typography.headlineMedium)
-                    Text("Loopback endpoint: 127.0.0.1:$portText")
+                    Text("MCP endpoint: $hostText:$portText")
                     Text("Bearer token: $token")
                     Button(
                         onClick = {
@@ -159,6 +163,37 @@ import java.util.concurrent.atomic.AtomicBoolean
                             }
                         }
                         else -> {
+                            OutlinedTextField(
+                                value = hostText,
+                                onValueChange = { hostText = it.trim() },
+                                label = { Text("Server host (127.0.0.1 or 0.0.0.0)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(onClick = {
+                                if (hostText != "127.0.0.1" && hostText != "0.0.0.0") {
+                                    message = "Host must be 127.0.0.1 or 0.0.0.0"
+                                } else {
+                                    val saveHost = {
+                                        preferences.edit().putString("host", hostText).apply()
+                                        if (running) { stopMcpServer(); startMcpServer(); running = serverRunning }
+                                        message = "Host saved"
+                                    }
+                                    if (hostText == "0.0.0.0") {
+                                        android.app.AlertDialog.Builder(this@MainActivity)
+                                            .setTitle("Network exposure warning")
+                                            .setMessage("This exposes the server to the network. Ensure you use Tailscale or an encrypted tunnel.")
+                                            .setPositiveButton("Continue") { _, _ -> saveHost() }
+                                            .setNegativeButton("Cancel", null)
+                                            .show()
+                                    } else saveHost()
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Save host") }
+                            OutlinedButton(onClick = {
+                                val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MCP endpoint", "http://$hostText:$portText/mcp"))
+                                message = "MCP address copied"
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Copy client address") }
                             OutlinedTextField(
                                 value = portText,
                                 onValueChange = { portText = it.filter(Char::isDigit).take(5) },
