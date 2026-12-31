@@ -1,4 +1,8 @@
 package com.example.mcpfactory.factory
-import com.example.mcpfactory.runtime.PythonRuntime
+
+import com.example.mcpfactory.runtime.PythonRunner
 import kotlinx.coroutines.withTimeout
-class TestRunner(private val runtime:PythonRuntime){suspend fun test(code:String)=withTimeout(30000){runtime.runAsync(code)}}
+
+class TestRunner(private val runtime: PythonRunner) {
+    suspend fun test(code: String) = withTimeout(30_000) { runtime.runAsync(code) }
+}
