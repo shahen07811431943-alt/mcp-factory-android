@@ -36,7 +36,8 @@ class BuiltinToolsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val runtime = PythonRuntime(activity)
-                assertEquals("2", runtime.runTool("def run(args):\\n    return 1 + 1", "{}"))
+                assertEquals("2", runtime.runTool("""def run(args):
+    return 1 + 1""", "{}"))
             }
         }
     }
@@ -100,7 +101,8 @@ class BuiltinToolsTest {
                 handler.create(buildJsonObject {
                     put("name", "m2_test_tool")
                     put("description", "M2 instrumentation test tool")
-                    put("test_code", "def run(args):\\n    return 2")
+                    put("test_code", """def run(args):
+    return 2""")
                 })
                 assertTrue(registry.activeTools().any {
                     it.name == "m2_test_tool" && it.state == ToolState.ACTIVE
