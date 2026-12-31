@@ -33,7 +33,7 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
  fun call(name:String,a:JsonObject):String=when(name){
   "exec_command"->when(a["command"]?.jsonPrimitive?.content){"pwd"->root.canonicalPath;"ls"->root.list()?.sorted()?.joinToString("\n").orEmpty();"cat"->safe(a["path"]?.jsonPrimitive?.content?: "").readText(Charsets.UTF_8);"echo"->a["text"]?.jsonPrimitive?.content.orEmpty();"uname"->"Android";else->error("Command is not allowed")}
   "run_python"->runtimes.getValue("python").run(a["code"]?.jsonPrimitive?.content?: "","{}"),
-  "send_notification"->androidTools.sendNotification(a["title"]?.jsonPrimitive?.content?: "",a["body"]?.jsonPrimitive?.content?: "")
+  "send_notification"->androidTools.sendNotification(a["title"]?.jsonPrimitive?.content?: "",a["body"]?.jsonPrimitive?.content?: ""),
   "get_device_info"->androidTools.getDeviceInfo()
   "list_installed_apps"->androidTools.listInstalledApps()
   "vibrate"->androidTools.vibrate(a["milliseconds"]?.jsonPrimitive?.long?: 0L)
