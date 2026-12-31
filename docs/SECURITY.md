@@ -34,3 +34,8 @@ OS-enforced isolation is deferred. A future worker should use a separately packa
 
 ## Recommendations
 Only activate reviewed code. Keep loopback binding. Never share the token. Regenerate it after disclosure. Do not install unverified binaries. Treat this release as experimental until isolation and platform permission flows are complete.
+
+
+## Cloudflare Quick Tunnel exposure
+
+The Quick Tunnel forwards public HTTPS traffic to the app's loopback MCP endpoint. HTTPS protects transport to Cloudflare, but it does not make the endpoint private: possession of the temporary hostname and bearer token grants the same MCP capabilities as a local authenticated client. The app displays an explicit warning and uses a loopback upstream. Stop the tunnel when it is not needed. The cloudflared ARM64 executable is pinned to release 2026.12.1 and SHA-256 verified before execution. This checksum verifies artifact integrity against the pinned release digest; it is not a substitute for reviewing Cloudflare's release process.

@@ -34,6 +34,15 @@ import com.example.mcpfactory.mcp.McpServer
 import com.example.mcpfactory.tools.ToolRecord
 import com.example.mcpfactory.tools.ToolRegistry
 import com.example.mcpfactory.tools.ToolState
+import com.example.mcpfactory.tunnel.CloudflaredTunnel
+import com.example.mcpfactory.tunnel.TunnelState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,11 +54,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var registry: ToolRegistry
     private val preferences by lazy { getSharedPreferences("mcp_settings", MODE_PRIVATE) }
     private var serverRunning = false
+    private lateinit var tunnel: CloudflaredTunnel
+    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var tunnelJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         registry = ToolRegistry(this)
         auth = Auth(this)
+        tunnel = CloudflaredTunnel(this)
         server = McpServer(
             this,
             registry,
@@ -69,6 +82,8 @@ class MainActivity : ComponentActivity() {
                 var hostText by remember { mutableStateOf(preferences.getString("host", "127.0.0.1") ?: "127.0.0.1") }
                 var token by remember { mutableStateOf(auth.token) }
                 var message by remember { mutableStateOf("") }
+                var tunnelStatus by remember { mutableStateOf("Idle") }
+                var tunnelUrl by remember { mutableStateOf("") }
 
                 fun refreshData() {
                     tools = registry.allTools()
@@ -92,6 +107,79 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Text(if (running) "Stop MCP Server" else "Start MCP Server")
                     }
+                    Text("Auto-Tunnel: $tunnelStatus")
+                    if (tunnelUrl.isNotBlank()) {
+                        Text("MCP URL: $tunnelUrl/mcp")
+                    }
+                    Button(
+                        onClick = {
+                            try {
+                                val port = portText.toIntOrNull()
+                                if (port == null || port !in 1024..65535) {
+                                    message = "Enter a valid port before starting the tunnel"
+                                } else {
+                                    preferences.edit().putString("host", "127.0.0.1").putInt("port", port).apply()
+                                    hostText = "127.0.0.1"
+                                    if (serverRunning) stopMcpServer()
+                                    startMcpServer()
+                                    running = serverRunning
+                                    tunnelJob?.cancel()
+                                    tunnelStatus = "Starting"
+                                    tunnelUrl = ""
+                                    tunnelJob = uiScope.launch {
+                                        tunnel.start(port).collect { state ->
+                                            when (state) {
+                                                TunnelState.Idle -> tunnelStatus = "Idle"
+                                                TunnelState.Starting -> tunnelStatus = "Starting"
+                                                is TunnelState.Running -> {
+                                                    tunnelStatus = "Running"
+                                                    tunnelUrl = state.url
+                                                }
+                                                is TunnelState.Error -> {
+                                                    tunnelStatus = "Error: ${state.message}"
+                                                    tunnelUrl = ""
+                                                }
+                                                TunnelState.Stopped -> {
+                                                    tunnelStatus = "Stopped"
+                                                    tunnelUrl = ""
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                tunnelStatus = "Error: ${e.message ?: e.javaClass.simpleName}"
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Start MCP Server + Auto-Tunnel") }
+                    OutlinedButton(
+                        onClick = {
+                            tunnel.stop()
+                            tunnelJob?.cancel()
+                            tunnelJob = null
+                            tunnelUrl = ""
+                            tunnelStatus = "Stopped"
+                            stopMcpServer()
+                            running = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Stop Server + Tunnel") }
+                    OutlinedButton(
+                        enabled = tunnelUrl.isNotBlank(),
+                        onClick = {
+                            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            val value = "MCP URL: $tunnelUrl/mcp\\nToken: ${auth.token}"
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MCP connection", value))
+                            message = "MCP URL and bearer token copied"
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Copy MCP URL + Token") }
+                    Text(
+                        "Anyone with this URL and bearer token can call the MCP tools exposed by this app. Keep both private.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     TabRow(selectedTabIndex = selectedTab) {
                         listOf("Tools", "Audit log", "Settings").forEachIndexed { index, label ->
                             Tab(
@@ -289,6 +377,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::tunnel.isInitialized) tunnel.stop()
+        tunnelJob?.cancel()
+        uiScope.cancel()
         if (::server.isInitialized) server.stop()
         if (::registry.isInitialized) registry.close()
         super.onDestroy()
