@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_URL="${MCP_BASE_URL:-http://127.0.0.1:8765}"
+BASE_URL="${MCP_URL:-${MCP_BASE_URL:-http://127.0.0.1:8765}}"
 : "${MCP_TOKEN:?Set MCP_TOKEN to the Bearer token displayed by the app}"
 AUTH=(-H "Authorization: Bearer ${MCP_TOKEN}" -H "Content-Type: application/json")
 
