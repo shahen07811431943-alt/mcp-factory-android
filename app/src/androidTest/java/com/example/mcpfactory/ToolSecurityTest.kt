@@ -75,7 +75,7 @@ class ToolSecurityTest {
             "def run(args): return 5",
             ToolState.DRAFT
         ))
-        val tools = BuiltinTools(context, registry, PythonRuntime(context))
+        val tools = BuiltinTools(context, registry, mapOf("python" to PythonRuntime(context), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()), AndroidTools(context, registry) { _, _ -> true }) { _, _ -> true }
         val rows = tools.call("sql_query", buildJsonObject { put("query", "SELECT * FROM tools") })
         assertTrue("SELECT must return the inserted tool row", rows.contains("sql_smoke_tool"))
 
