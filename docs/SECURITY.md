@@ -1,0 +1,36 @@
+# Security model
+
+## Scope
+The MCP server runs in the Android application process. It is a trusted-user prototype, not a secure multi-tenant execution environment.
+
+## Threats
+Assets include app-private files, bearer token, tool registry, network access, platform capabilities and user communications. Threats include stolen tokens, malformed MCP requests, malicious dynamic code, compromised package artifacts and remote endpoint discovery.
+
+## Current protections
+- Default HTTP bind is 127.0.0.1.
+- MCP requests require a bearer token.
+- File tools canonicalize paths under the app sandbox.
+- SQL is restricted to read-only SELECT with a row limit.
+- exec_command has a small allowlist.
+- Tool activation requires user approval.
+- SHA-256 verification exists in the binary installer skeleton.
+
+## Current limitations and risks
+
+### Python
+Chaquopy executes inside the app process. Python inherits process file and network capabilities. Coroutine timeouts do not forcibly stop arbitrary Python. Never run untrusted Python.
+
+### JavaScript and Shell
+Rhino is in-process and is not an OS sandbox. Shell command restrictions are defense-in-depth only, not process isolation.
+
+### Binary packages
+The installer is incomplete. Metadata retrieval alone is not artifact verification. Package signature/provenance, dependency handling, hardened extraction and approval-gated installation remain unfinished.
+
+### Remote access and platform actions
+A tunnel increases exposure. Protect the bearer token and prefer private HTTPS access. SMS, notifications, clipboard and vibration require explicit approval and Android permission checks before MCP registration.
+
+## v2.0 isolation plan
+OS-enforced isolation is deferred. A future worker should use a separately packaged Android-compatible Python runtime, narrow bounded IPC, dedicated process identity where feasible, per-tool filesystem, network-deny-by-default policy, resource/output limits, forced termination and tests proving app-private secrets and arbitrary network access are inaccessible. PRoot alone is not a strong Android security boundary.
+
+## Recommendations
+Only activate reviewed code. Keep loopback binding. Never share the token. Regenerate it after disclosure. Do not install unverified binaries. Treat this release as experimental until isolation and platform permission flows are complete.
