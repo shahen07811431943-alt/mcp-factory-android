@@ -55,6 +55,7 @@ class BuiltinTools(c: Context, private val registry: ToolRegistry, private val p
     }
 
     private fun executeReadOnlySelect(raw: String): String {
+        require(!raw.contains('\\u2028') && !raw.contains('\\u2029')) { "Unicode line separators are not permitted" }
         val query = raw.trim()
         require(query.isNotEmpty() && query.length <= 10000) { "Query is empty or too long" }
         require(query.startsWith("SELECT", ignoreCase = true)) { "Only SELECT statements are permitted" }
