@@ -78,7 +78,7 @@ class TermuxBinaryInstaller:BinaryInstaller {
         if(allowed&&item.isFile&&(path.startsWith("usr/bin/")||path.substringAfterLast('/').contains(".so"))){
          val out=File(destination,path.substringAfterLast('/')).canonicalFile
          require(out.parentFile==destination.canonicalFile){"Unsafe archive path"}
-         out.parentFile?.mkdirs();FileOutputStream(out).use{t.copyTo(it)}
+         out.parentFile?.mkdirs();FileOutputStream(out).use{output->var remaining=item.size;val buffer=ByteArray(8192);while(remaining>0){val count=t.read(buffer,0,minOf(buffer.size.toLong(),remaining).toInt());check(count>0){"Truncated tar entry"};output.write(buffer,0,count);remaining-=count}}
          out.setExecutable(path.startsWith("usr/bin/"),false);extracted.add(out)
         }
         total+=item.size;require(total<=100L*1024*1024){"Extracted payload too large"}
@@ -94,10 +94,13 @@ class TermuxBinaryInstaller:BinaryInstaller {
  }
  override fun testViaLinker64(executable:File,arguments:List<String>,libraryDirectory:File):String {
   require(executable.isFile&&executable.canonicalPath.startsWith(libraryDirectory.parentFile?.canonicalPath?:libraryDirectory.canonicalPath))
-  val process=ProcessBuilder(listOf("/system/bin/linker64",executable.absolutePath)+arguments).redirectErrorStream(true).apply{environment()["LD_LIBRARY_PATH"]=libraryDirectory.absolutePath}.start()
-  val output=process.inputStream.bufferedReader().use{it.readText().take(65536)}
-  check(process.waitFor(10,TimeUnit.SECONDS)){"Binary execution timed out"}
-  check(process.exitValue()==0){"Binary failed: $output"}
-  return output
+  val outputFile=File.createTempFile("mcp-binary-output-",".txt",libraryDirectory)
+  try {
+   val process=ProcessBuilder(listOf("/system/bin/linker64",executable.absolutePath)+arguments).redirectErrorStream(true).redirectOutput(outputFile).apply{environment()["LD_LIBRARY_PATH"]=libraryDirectory.absolutePath}.start()
+   check(process.waitFor(10,TimeUnit.SECONDS)){"Binary execution timed out"}
+   val output=outputFile.readText(Charsets.UTF_8).take(65536)
+   check(process.exitValue()==0){"Binary failed: $output"}
+   return output
+  } finally {outputFile.delete()}
  }
 }
