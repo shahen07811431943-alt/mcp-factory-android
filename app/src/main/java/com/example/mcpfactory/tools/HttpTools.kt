@@ -50,10 +50,14 @@ class HttpTools(context: Context) {
             else -> null
         }
         require((body?.size ?: 0) <= 10 * 1024 * 1024) { "Request body exceeds 10 MB" }
+        val requestHeaders = args["headers"].asStringMap().toMutableMap()
+        args["cookies"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+            requestHeaders["Cookie"] = it
+        }
         val result = client.request(
             initialUrl = args.requiredString("url"),
             method = args["method"]?.jsonPrimitive?.content?.uppercase() ?: "GET",
-            headers = args["headers"].asStringMap(),
+            headers = requestHeaders,
             body = body,
             timeoutSeconds = args["timeout"]?.jsonPrimitive?.intOrNull ?: 30,
             followRedirects = args["follow_redirects"]?.jsonPrimitive?.booleanOrNull ?: true,

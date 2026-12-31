@@ -104,7 +104,8 @@ class HttpClient(context: Context) {
                 ))
             } else builder.get()
 
-            client.newCall(builder.build()).execute().use { response ->
+            val response = client.newCall(builder.build()).execute()
+            try {
                 val location = response.header("Location")
                 if (followRedirects && response.code in REDIRECT_CODES && location != null) {
                     require(redirect < 10) { "Too many HTTP redirects" }
@@ -115,13 +116,14 @@ class HttpClient(context: Context) {
                         currentBody = null
                     }
                     target = next
-                    return@use
+                    continue
                 }
                 val responseBytes = readLimited(response.body?.byteStream(), maxResponseBytes)
                 val responseHeaders = response.headers.names().associateWith { response.headers.values(it).joinToString(", ") }
                 return HttpResponseData(response.code, responseHeaders, responseBytes, target.toString())
+            } finally {
+                response.close()
             }
-            if (!followRedirects) break
         }
         throw IOException("Redirect processing did not complete")
     }
