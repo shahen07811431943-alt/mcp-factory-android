@@ -169,7 +169,10 @@ class PRootRuntime(
     }
 
     private fun installProot() {
-        if (prootBin.isFile) return
+        if (isValidProotInstall()) return
+        // A previous interrupted or incomplete install must never be reused.
+        prootHome.deleteRecursively()
+        prootHome.mkdirs()
         val queue = ArrayDeque<String>()
         val visited = linkedSetOf<String>()
         queue.add("proot")
@@ -188,7 +191,18 @@ class PRootRuntime(
                 archive.delete()
             }
         }
-        check(prootBin.isFile) { "Termux proot package did not contain usr/bin/proot" }
+        check(isValidProotInstall()) {
+            "Termux PRoot installation is incomplete: executable or shared libraries are missing/empty"
+        }
+    }
+
+    private fun isValidProotInstall(): Boolean {
+        if (!prootBin.isFile || prootBin.length() <= 0L || !prootBin.canRead()) return false
+        if (!prootLib.isDirectory) return false
+        val libraries = prootLib.walkTopDown()
+            .filter { it.isFile && it.name.contains(".so") }
+            .toList()
+        return libraries.isNotEmpty() && libraries.all { it.length() > 0L }
     }
 
     private fun installAlpineRootfs() {
