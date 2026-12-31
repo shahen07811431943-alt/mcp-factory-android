@@ -3,51 +3,89 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   smoke-test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Diagnose KVM availability
-        run: ls -l /dev/kvm || true
+
+      - name: Diagnose emulator setup
+        if: always()
+        run: |
+          mkdir -p build/smoke-diagnostics
+          {
+            echo "=== Date ==="
+            date -u
+            echo "=== Runner ==="
+            uname -a
+            echo "=== Disk ==="
+            df -h
+            echo "=== KVM ==="
+            ls -l /dev/kvm || true
+            echo "=== Android SDK ==="
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+            echo "=== Available emulator binaries ==="
+            command -v emulator || true
+            emulator -version || true
+            emulator -list-avds || true
+            echo "=== ADB ==="
+            adb version || true
+          } 2>&1 | tee build/smoke-diagnostics/setup.log
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 8.9
-      - name: Run instrumentation smoke test on emulator
+
+      - name: Start emulator with diagnostics
+        if: always()
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 29
+          target: google_apis
           arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 600
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot
+          profile: pixel
+          ram-size: 2048M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
+          emulator-boot-timeout: 900
           script: |
             mkdir -p build/smoke-diagnostics
             set +e
-            ./gradlew connectedDebugAndroidTest
-            RESULT=$?
-            adb logcat -d -v threadtime > build/smoke-diagnostics/logcat.txt || true
-            adb shell dumpsys activity activities > build/smoke-diagnostics/activities.txt || true
-            exit $RESULT
-      - name: Upload emulator diagnostics
+            echo "=== Emulator after boot ===" | tee build/smoke-diagnostics/emulator.log
+            adb devices -l 2>&1 | tee -a build/smoke-diagnostics/emulator.log
+            adb shell getprop 2>&1 | tee -a build/smoke-diagnostics/emulator.log
+            echo "=== Instrumentation tests ===" | tee -a build/smoke-diagnostics/emulator.log
+            ./gradlew connectedDebugAndroidTest 2>&1 | tee build/smoke-diagnostics/instrumentation.log
+            RESULT=${PIPESTATUS[0]}
+            adb logcat -d -v threadtime > build/smoke-diagnostics/logcat.txt 2>&1 || true
+            adb shell dumpsys activity activities > build/smoke-diagnostics/activities.txt 2>&1 || true
+            exit "$RESULT"
+
+      - name: Upload smoke diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: smoke-test-diagnostics
+          name: smoke-diagnostics
           path: build/smoke-diagnostics/
           if-no-files-found: warn
