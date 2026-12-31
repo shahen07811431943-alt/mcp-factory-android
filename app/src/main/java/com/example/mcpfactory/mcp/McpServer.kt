@@ -2,7 +2,7 @@ package com.example.mcpfactory.mcp
 
 import android.content.Context
 import com.example.mcpfactory.tools.*
-import com.example.mcpfactory.runtime.PythonRuntime
+import com.example.mcpfactory.runtime.*
 import com.example.mcpfactory.factory.CreateToolHandler
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.cio.CIO
@@ -20,9 +20,9 @@ class McpServer(
     approval: (String, String) -> Boolean,
     private val portProvider: () -> Int = { 8765 }
 ) {
-    private val python = PythonRuntime(c)
-    private val builtins = BuiltinTools(c, registry, python)
-    private val factory = CreateToolHandler(registry, python, approval)
+    private val runtimes: Map<String, ToolRuntime> = mapOf("python" to PythonRuntime(c), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())
+    private val builtins = BuiltinTools(c, registry, runtimes)
+    private val factory = CreateToolHandler(registry, runtimes, approval)
     private val hits = ConcurrentHashMap<String, java.util.ArrayDeque<Long>>()
     @Volatile private var engine: io.ktor.server.engine.ApplicationEngine? = null
 
