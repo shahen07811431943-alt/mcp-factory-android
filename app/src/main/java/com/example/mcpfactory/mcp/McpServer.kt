@@ -21,7 +21,8 @@ class McpServer(
     private val portProvider: () -> Int = { 8765 }
 ) {
     private val runtimes: Map<String, ToolRuntime> = mapOf("python" to PythonRuntime(c), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())
-    private val builtins = BuiltinTools(c, registry, runtimes)
+    private val androidTools = AndroidTools(c, registry, approval)
+    private val builtins = BuiltinTools(c, registry, runtimes, androidTools)
     private val factory = CreateToolHandler(registry, runtimes, approval)
     private val hits = ConcurrentHashMap<String, java.util.ArrayDeque<Long>>()
     @Volatile private var engine: io.ktor.server.engine.ApplicationEngine? = null
