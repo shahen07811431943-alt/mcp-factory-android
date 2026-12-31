@@ -18,6 +18,7 @@ class McpServer(
     private val registry: ToolRegistry,
     private val auth: Auth,
     approval: (String, String) -> Boolean,
+    private val hostProvider: () -> String = { "127.0.0.1" },
     private val portProvider: () -> Int = { 8765 }
 ) {
     private val runtimes: Map<String, ToolRuntime> = mapOf("python" to PythonRuntime(c), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())
@@ -29,7 +30,7 @@ class McpServer(
 
     fun start() {
         if (engine != null) return
-        engine = embeddedServer(CIO, host = "127.0.0.1", port = portProvider().also { require(it in 1024..65535) }) {
+        engine = embeddedServer(CIO, host = hostProvider().also { require(it == "127.0.0.1" || it == "0.0.0.0") }, port = portProvider().also { require(it in 1024..65535) }) {
             routing {
                 get("/health") { call.respondText("ok") }
                 post("/mcp") {
