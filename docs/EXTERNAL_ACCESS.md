@@ -1,47 +1,27 @@
 # External access
 
-The MCP server currently binds to `127.0.0.1` only. Keep this default unless you understand the exposure implications. Do not change the bind address to `0.0.0.0` as a convenience workaround: it exposes the HTTP endpoint to reachable network interfaces, and the current service does not provide TLS itself.
+## Automatic Cloudflare Quick Tunnel
 
-## Cloudflare Quick Tunnel (temporary testing)
+The app includes an Auto-Tunnel control. On first use it downloads the Cloudflare Linux ARM64 `cloudflared` executable from the official release repository, verifies the pinned SHA-256, and stores it in app-private storage.
 
-A Quick Tunnel can forward the phone's loopback service through a temporary public HTTPS hostname. Run a trusted, Android-compatible `cloudflared` build on the phone, then start:
+1. Open MCP Tool Factory.
+2. Press **Start MCP Server + Auto-Tunnel**.
+3. Wait for the `https://<name>.trycloudflare.com` URL.
+4. Press **Copy MCP URL + Token**.
+5. Configure a remote MCP client that supports authenticated HTTP JSON-RPC POST requests.
 
-```sh
-cloudflared tunnel --url http://127.0.0.1:8765
-```
+The endpoint is `https://<name>.trycloudflare.com/mcp`. The temporary URL changes after restart. Quick Tunnel does not require a Cloudflare account.
 
-The tool prints a temporary `https://….trycloudflare.com` hostname. Verify reachability with:
+## Security
 
-```sh
-curl https://YOUR-TEMPORARY-HOSTNAME/health
-```
+A Quick Tunnel is a public endpoint, not a private network. The bearer token is required, but anyone with the token can invoke the tools exposed by the app. Keep both URL and token private, regenerate the token if it is exposed, and stop the tunnel when finished.
 
-The hostname is temporary and can change when the tunnel restarts. Treat it as public: anyone who learns it can reach the endpoint, although MCP requests still require the app's bearer token. Never publish the token or include it in screenshots, logs, or shared shell history. Stop the tunnel when testing ends.
+The server's upstream listener remains bound to 127.0.0.1 when Auto-Tunnel starts. The tunnel process forwards to that loopback endpoint.
 
-## Tailscale (preferred for private access)
+## Client compatibility
 
-Install Tailscale from its official distribution channel on the phone and the trusted client device, then authenticate both devices to the same tailnet. Use Tailscale's private connectivity and its supported Serve/reverse-proxy feature to expose the phone's loopback MCP endpoint only within that tailnet. Do not assume that a device's 100.x address alone can reach a service bound exclusively to 127.0.0.1; a local reverse proxy/Serve configuration is required.
+The server currently supports authenticated JSON-RPC over HTTP POST and GET /health. It does not claim complete MCP Streamable HTTP GET/SSE/session support. Claude Desktop and other clients have not been validated against this implementation. A compatible remote MCP connector or bridge may be required; do not assume every client accepts a URL and Bearer token directly.
 
-Configure the MCP client with the private HTTPS endpoint provided by Tailscale Serve and the app's bearer token. Keep device approval and tailnet access restricted to trusted devices.
+## Private network alternative
 
-## Client requests
-
-Use the MCP endpoint URL, not the health URL, for JSON-RPC requests. For example:
-
-```sh
-curl -H "Authorization: Bearer $MCP_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
-  "$MCP_URL/mcp"
-```
-
-The local end-to-end script accepts `MCP_URL` as the base URL; use the temporary tunnel or private Serve URL as appropriate.
-
-## Security notes
-
-- Prefer Tailscale for ongoing private access; use Quick Tunnel only for short experiments.
-- The bearer token is a credential. Regenerate it if exposed.
-- A public tunnel increases attack surface. Only expose the endpoint when necessary.
-- The app currently uses bearer authentication but does not terminate TLS itself. Use a trusted HTTPS tunnel/reverse proxy.
-- Remote access does not make dynamic Python safe. The current Python runtime executes in the app process and is not OS-isolated.
-- The current host setting remains loopback-only. A configurable `0.0.0.0` bind with an explicit confirmation dialog has not been implemented.
+For ongoing private access, use a trusted private network solution such as Tailscale with an appropriately configured local reverse proxy/Serve feature. Do not assume a tailnet IP can reach a server bound only to 127.0.0.1 without a forwarding component.

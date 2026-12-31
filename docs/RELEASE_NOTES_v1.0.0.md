@@ -1,57 +1,39 @@
 # MCP Tool Factory Android v1.0.0
 
-## Status
+## Release status
 
-This is an experimental source release candidate. It is not a verified production release: no final build or instrumentation suite has been run as part of this work.
+Experimental source candidate. M24–M28 source changes are present, but no APK build, instrumentation run, emulator run, or real-device validation has been performed. This is not a verified production release.
 
-## Included capabilities
+## Source capabilities
 
-- Local Ktor MCP endpoint with bearer-token authentication.
-- Built-in restricted command, file, SQL and Python tools.
-- SQLite tool registry and audit history.
-- User approval gate for dynamic tool activation.
-- Compose tool-management UI.
-- Python runtime through Chaquopy.
-- JavaScript runtime implementation through Rhino and a restricted shell runtime implementation are present, but the dynamic create/list/call language-selection path remains incomplete.
-- Termux package metadata retrieval and SHA-256 helper code are present; jq/curl installation is not complete.
-- Android platform helper methods have been added but are not registered as MCP tools.
+- Authenticated local MCP HTTP endpoint and SQLite tool registry.
+- Six core built-in tools and seven Android platform tools.
+- Dynamic Python, JavaScript, and restricted Shell runtimes.
+- Optional Alpine/PRoot Python userspace runtime.
+- HTTP client and settings tools with default SSRF protections and size limits.
+- Approval-gated Termux ARM64 binary installation and external HTTPS binary installation with SHA-256 checks.
+- Optional Cloudflare Quick Tunnel with a pinned ARM64 executable.
+- Compose UI for server/tunnel, tools, audit, host/port/token, and PRoot settings.
 
-## Not included or not complete
+## Important limitations
 
-- OS-enforced Python isolation.
-- Functional install_binary_tool for jq or curl.
-- Full multi-language tool registration and invocation.
-- Configurable network bind host and external-access UI.
-- MCP platform tools registration and runtime permission flow.
-- C runtime.
-- Verified emulator and real-device testing.
-- Final release APK build and signature verification.
+- The MCP endpoint implements authenticated JSON-RPC POST and GET /health; full Streamable HTTP GET/SSE/session behavior is not claimed.
+- Claude Desktop compatibility has not been tested; remote MCP support depends on client version and configuration.
+- Quick Tunnel is public internet exposure. The bearer token grants tool-call access.
+- PRoot is not OS-enforced isolation. It shares the app UID and host network.
+- Binary installation is ARM64/Termux-oriented, not universal; repository signature verification and complete dependency/symlink handling remain incomplete.
+- HTTP large-file paths buffer data in memory; the configured 500 MB limit is not a guarantee of safe memory use.
+- Android permission UX and complete coverage for all platform tools remain incomplete.
+- Instrumentation sources exist but have not been executed; some older tests may need constructor updates.
 
-## Requirements
-
-- Android 8.0 (API 26) or later.
-- A device architecture supported by the packaged Chaquopy runtime.
-
-## Local build and installation
-
-See [TESTING.md](TESTING.md). A debug build can be created with:
+## Build
 
 ```sh
 gradle --no-daemon assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Open the app and start the MCP server. Keep the bearer token private.
+Release signing requires an owner-provided keystore and the environment variables documented in README.md.
 
-## Security warning
+## Release gate
 
-Dynamic Python runs inside the app process and is not isolated. Do not execute untrusted code. See [SECURITY.md](SECURITY.md).
-
-## v2.0 roadmap
-
-- OS-enforced worker isolation and resource limits.
-- Complete language selection and persistence for Python, JavaScript and Shell; evaluate C runtime.
-- Verified binary installation, dependency resolution and approval gates.
-- Platform-tool MCP registration and permission UX.
-- Configurable private remote access.
-- Full instrumentation, emulator and real-device validation.
+A successful build must be followed by instrumentation and device validation before the project can be called release-ready. M1 and M7 remain deferred. Both workflows are configured for manual dispatch only.
