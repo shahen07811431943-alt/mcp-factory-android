@@ -220,13 +220,22 @@ class PRootRuntime(
             TarArchiveInputStream(gzip).use { tar ->
                 var entry = tar.nextTarEntry
                 while (entry != null) {
-                    val relative = entry.name.removePrefix("./")
-                    require(relative.isNotBlank() && !relative.startsWith("/") && !relative.split('/').contains("..")) {
-                        "Unsafe Alpine archive path"
+                    val archiveName = entry.name
+                    require(archiveName.isNotBlank() && !archiveName.startsWith("/") && !archiveName.contains('\\u0000')) {
+                        "Unsafe Alpine archive path: absolute, empty, or invalid entry"
                     }
+                    // Tar archives may legitimately encode paths containing harmless
+                    // dot segments. Normalize them, then enforce the canonical root
+                    // boundary instead of rejecting every occurrence of "..".
+                    val normalized = Paths.get(archiveName).normalize()
+                    require(!normalized.isAbsolute && normalized.nameCount > 0 &&
+                        normalized.getName(0).toString() != "..") {
+                        "Unsafe Alpine archive path entry: $archiveName"
+                    }
+                    val relative = normalized.toString()
                     val output = File(destination, relative).canonicalFile
                     require(output.path == base.path || output.path.startsWith(base.path + File.separator)) {
-                        "Alpine archive path escapes rootfs"
+                        "Alpine archive entry escapes rootfs: $archiveName"
                     }
                     when {
                         entry.isDirectory -> output.mkdirs()
