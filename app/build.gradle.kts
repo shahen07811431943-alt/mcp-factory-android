@@ -40,6 +40,13 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Extract the bundled ARM64 executable into nativeLibraryDir.
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
