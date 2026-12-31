@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity() {
                         enabled = tunnelUrl.isNotBlank(),
                         onClick = {
                             val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            val value = "عنوان MCP الخارجي: $tunnelUrl/mcp\nToken: ${auth.token}"
+                            val value = "$tunnelUrl/mcp?key=${auth.token}"
                             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MCP connection", value))
                             message = "تم نسخ عنوان MCP ورمز المصادقة"
                         },
