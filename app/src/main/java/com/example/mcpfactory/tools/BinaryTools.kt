@@ -176,14 +176,34 @@ class TermuxBinaryInstaller : BinaryInstaller {
         var total = 0L
         val root = destination.canonicalFile
         while (item != null) {
-            val relative = item.name.removePrefix("./").removePrefix("/")
-            val isBinary = relative.startsWith("usr/bin/") || relative.startsWith("bin/")
-            val isLibrary = (relative.startsWith("usr/lib/") || relative.startsWith("lib/")) &&
-                relative.substringAfterLast('/').contains(".so")
-            if ((isBinary || isLibrary) && item.isFile) {
-                val subdir = if (isBinary) "bin" else "lib"
-                val output = File(File(destination, subdir), relative.substringAfterLast('/')).canonicalFile
-                require(output.path.startsWith(File(root, subdir).canonicalPath + File.separator)) { "Unsafe archive path" }
+            val archivePath = item.name.removePrefix("./").removePrefix("/")
+            // Termux .deb archives store files below data/data/com.termux/files/usr,
+            // not the conventional usr/ prefix used by Debian packages.
+            val termuxPrefix = "data/data/com.termux/files/usr/"
+            val relative = when {
+                archivePath.startsWith(termuxPrefix) -> archivePath.removePrefix(termuxPrefix)
+                archivePath.startsWith("usr/") -> archivePath.removePrefix("usr/")
+                archivePath.startsWith("bin/") -> archivePath
+                archivePath.startsWith("lib/") -> archivePath
+                else -> ""
+            }
+            val isBinary = relative.startsWith("bin/") || relative.startsWith("sbin/")
+            val isLibrary = relative.startsWith("lib/") && relative.substringAfterLast('/').contains(".so")
+            val isProotLoader = relative.startsWith("libexec/proot/")
+            if ((isBinary || isLibrary || isProotLoader) && item.isFile) {
+                val output = when {
+                    isBinary -> File(File(destination, "bin"), relative.substringAfterLast('/'))
+                    isLibrary -> File(File(destination, "lib"), relative.substringAfterLast('/'))
+                    else -> File(destination, relative)
+                }.canonicalFile
+                val allowedRoots = listOf(
+                    File(destination, "bin").canonicalFile,
+                    File(destination, "lib").canonicalFile,
+                    File(destination, "libexec").canonicalFile
+                )
+                require(allowedRoots.any { output.path.startsWith(it.path + File.separator) }) {
+                    "Unsafe archive path"
+                }
                 output.parentFile?.mkdirs()
                 FileOutputStream(output).use { stream ->
                     var remaining = item.size
@@ -195,7 +215,7 @@ class TermuxBinaryInstaller : BinaryInstaller {
                         remaining -= count
                     }
                 }
-                output.setExecutable(isBinary, false)
+                output.setExecutable(isBinary || isProotLoader, false)
                 extracted += output
             }
             total += item.size
