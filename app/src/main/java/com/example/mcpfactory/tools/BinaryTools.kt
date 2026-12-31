@@ -2,6 +2,8 @@ package com.example.mcpfactory.tools
 
 import java.io.File
 import java.security.MessageDigest
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Contract for installing verified Android command-line binaries.
@@ -24,10 +26,25 @@ class TermuxBinaryInstaller : BinaryInstaller {
     }
 
     override fun fetchPackageMetadata(packageName: String): String {
-        require(packageName.isNotBlank())
-        // TODO: Fetch over HTTPS with timeouts, size limits, redirect policy and metadata parsing.
-        // TODO: Pin repository trust and select the exact package/version/architecture.
-        throw NotImplementedError("Termux package metadata download is not implemented")
+        require(packageName.matches(Regex("[a-z0-9][a-z0-9+.-]{0,127}")))
+        val connection = URL(METADATA_URL).openConnection() as HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 15_000
+        connection.requestMethod = "GET"
+        connection.setRequestProperty("User-Agent", "mcp-factory-android/1.0")
+        connection.instanceFollowRedirects = false
+        try {
+            check(connection.responseCode == HttpURLConnection.HTTP_OK) {
+                "Termux metadata HTTP " + connection.responseCode
+            }
+            val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            require(text.length <= 32 * 1024 * 1024) { "Metadata exceeds size limit" }
+            text.split(Regex("\\r?\\n\\r?\\n")).firstOrNull { block ->
+                block.lineSequence().any { it.trim() == "Package: " + packageName }
+            } ?: error("Package not found: " + packageName)
+        } finally {
+            connection.disconnect()
+        }
     }
 
     override fun verifySha256(file: File, expectedSha256: String): Boolean {
