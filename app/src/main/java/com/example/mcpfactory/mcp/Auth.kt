@@ -20,12 +20,16 @@ class Auth(context: Context) {
         return token
     }
 
-    fun authorized(header: String?): Boolean {
+    fun authorized(header: String?, urlKey: String? = null): Boolean {
         val supplied = header
             ?.takeIf { it.startsWith("Bearer ") }
             ?.removePrefix("Bearer ")
+            ?: urlKey
             ?: return false
-        return MessageDigest.isEqual(token.toByteArray(Charsets.UTF_8), supplied.toByteArray(Charsets.UTF_8))
+        return MessageDigest.isEqual(
+            token.toByteArray(Charsets.UTF_8),
+            supplied.toByteArray(Charsets.UTF_8)
+        )
     }
 
     private fun createToken(): String {
