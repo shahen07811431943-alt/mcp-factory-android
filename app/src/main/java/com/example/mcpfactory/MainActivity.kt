@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -84,6 +85,8 @@ class MainActivity : ComponentActivity() {
                 var message by remember { mutableStateOf("") }
                 var tunnelStatus by remember { mutableStateOf("Idle") }
                 var tunnelUrl by remember { mutableStateOf("") }
+                var prootEnabled by remember { mutableStateOf(server.isProotEnabled()) }
+                var prootInstalled by remember { mutableStateOf(server.isProotInstalled()) }
 
                 fun refreshData() {
                     tools = registry.allTools()
@@ -95,8 +98,20 @@ class MainActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("MCP Tool Factory", style = MaterialTheme.typography.headlineMedium)
+                    Text("Server: ${if (running) "Running" else "Stopped"}")
                     Text("MCP endpoint: $hostText:$portText")
                     Text("Bearer token: $token")
+                    Text("Active tools: ${tools.count { it.state == ToolState.ACTIVE }}")
+                    if (audit.isNotEmpty()) {
+                        Text("Recent activity (last 5):", style = MaterialTheme.typography.titleSmall)
+                        audit.take(5).forEach { event ->
+                            Text(
+                                "${event.event}: ${event.detail.take(90)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1
+                            )
+                        }
+                    }
                     Button(
                         onClick = {
                             if (running) stopMcpServer() else startMcpServer()
@@ -169,7 +184,7 @@ class MainActivity : ComponentActivity() {
                         enabled = tunnelUrl.isNotBlank(),
                         onClick = {
                             val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            val value = "MCP URL: $tunnelUrl/mcp\\nToken: ${auth.token}"
+                            val value = "MCP URL: $tunnelUrl/mcp\nToken: ${auth.token}"
                             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MCP connection", value))
                             message = "MCP URL and bearer token copied"
                         },
@@ -192,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     when (selectedTab) {
                         0 -> {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("ALL", "ACTIVE", "REJECTED").forEach { state ->
+                                listOf("ALL", "ACTIVE", "REJECTED", "DISABLED").forEach { state ->
                                     FilterChip(
                                         selected = filter == state,
                                         onClick = { filter = state },
@@ -213,6 +228,9 @@ class MainActivity : ComponentActivity() {
                                     items(visibleTools, key = { it.name }) { tool ->
                                         ToolCard(
                                             tool = tool,
+                                            lastUsedAt = audit.firstOrNull {
+                                                it.event == "execute" && it.detail.contains("tool=${tool.name}")
+                                            }?.createdAt,
                                             onDisable = {
                                                 registry.disableTool(tool.name)
                                                 refreshData()
@@ -317,6 +335,23 @@ class MainActivity : ComponentActivity() {
                                 Text("Regenerate Bearer token")
                             }
                             Text("Changing the port restarts the server if it is running.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("Enable Alpine PRoot runtime")
+                                Switch(
+                                    checked = prootEnabled,
+                                    onCheckedChange = {
+                                        server.setProotEnabled(it)
+                                        prootEnabled = it
+                                        message = if (it) "Alpine PRoot enabled; first use downloads its runtime" else "Alpine PRoot disabled"
+                                    }
+                                )
+                            }
+                            Text("PRoot status: ${if (prootInstalled) "installed" else "not installed"}")
+                            OutlinedButton(
+                                onClick = { prootInstalled = server.isProotInstalled() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Refresh PRoot status") }
+                            Text("PRoot is a userspace environment, not a security sandbox.")
                         }
                     }
                     if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
@@ -389,6 +424,7 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun ToolCard(
     tool: ToolRecord,
+    lastUsedAt: Long?,
     onDisable: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -399,6 +435,8 @@ private fun ToolCard(
         ) {
             Text(tool.name, style = MaterialTheme.typography.titleMedium)
             Text("State: ${tool.state}")
+            Text("Language: ${tool.language}")
+            Text("Last used: ${lastUsedAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "Not recorded"}")
             Text(tool.description)
             Text("Input schema: ${tool.inputSchema}")
             Text("Code (${tool.language}): ${tool.code}")

@@ -37,7 +37,15 @@ class PRootRuntime(
     private val prootLib = File(prootHome, "lib")
     private val installer = TermuxBinaryInstaller()
     @Volatile private var initialized = false
+    @Volatile private var enabled = appContext.getSharedPreferences("mcp_settings", Context.MODE_PRIVATE).getBoolean("proot_enabled", false)
     private val lock = Any()
+
+    fun setEnabled(value: Boolean) {
+        enabled = value
+        appContext.getSharedPreferences("mcp_settings", Context.MODE_PRIVATE).edit().putBoolean("proot_enabled", value).apply()
+    }
+
+    fun isEnabled(): Boolean = enabled
 
     override fun run(code: String, argsJson: String): String {
         require(code.length <= 100_000 && argsJson.length <= 100_000)
@@ -86,6 +94,7 @@ class PRootRuntime(
     fun isInstalled(): Boolean = rootfs.isDirectory && File(rootfs, "opt/mcp-venv/bin/python").isFile && prootBin.isFile
 
     private fun ensurePython() {
+        check(enabled) { "Alpine PRoot runtime is disabled in Settings" }
         if (initialized && File(rootfs, "opt/mcp-venv/bin/python").isFile) return
         synchronized(lock) {
             if (initialized && File(rootfs, "opt/mcp-venv/bin/python").isFile) return

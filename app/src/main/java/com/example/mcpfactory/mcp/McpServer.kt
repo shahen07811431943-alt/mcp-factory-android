@@ -102,6 +102,16 @@ class McpServer(
         }.start(wait = false)
     }
 
+    fun setProotEnabled(enabled: Boolean) {
+        (runtimes["python-alpine"] as? PRootRuntime)?.setEnabled(enabled)
+    }
+
+    fun isProotEnabled(): Boolean =
+        (runtimes["python-alpine"] as? PRootRuntime)?.isEnabled() == true
+
+    fun isProotInstalled(): Boolean =
+        (runtimes["python-alpine"] as? PRootRuntime)?.isInstalled() == true
+
     fun stop() { engine?.stop(250, 500); engine = null }
 
     private fun allow(k: String): Boolean {
