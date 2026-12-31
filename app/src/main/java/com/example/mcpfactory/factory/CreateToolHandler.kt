@@ -1,6 +1,6 @@
 package com.example.mcpfactory.factory
 
-import com.example.mcpfactory.runtime.PythonRuntime
+import com.example.mcpfactory.runtime.PythonRunner
 import com.example.mcpfactory.tools.ToolRecord
 import com.example.mcpfactory.tools.ToolRegistry
 import com.example.mcpfactory.tools.ToolState
@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 class CreateToolHandler(
     private val registry: ToolRegistry,
-    private val runtime: PythonRuntime,
+    private val runtime: PythonRunner,
     private val approval: (String, String) -> Boolean
 ) {
     fun create(arguments: JsonObject): String {
