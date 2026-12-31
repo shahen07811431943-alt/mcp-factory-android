@@ -1,6 +1,8 @@
 package com.example.mcpfactory.tunnel
 
 import android.content.Context
+import android.net.ConnectivityManager
+import com.example.mcpfactory.runtime.PRootRuntime
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -28,6 +30,7 @@ sealed interface TunnelState {
  */
 class CloudflaredTunnel(context: Context) {
     private val appContext = context.applicationContext
+    private val prootRuntime = PRootRuntime(appContext) { _, _ -> true }
     @Volatile private var process: Process? = null
 
     fun start(localPort: Int): Flow<TunnelState> = flow {
@@ -39,11 +42,15 @@ class CloudflaredTunnel(context: Context) {
             }
             val binary = ensureBinary()
             stopProcess()
-            val child = ProcessBuilder(
-                binary.absolutePath,
-                "tunnel", "--protocol", "http2", "--edge-ip-version", "4",
-                "--url", "http://127.0.0.1:$localPort", "--no-autoupdate", "--loglevel", "info"
-            ).redirectErrorStream(true).start()
+            val child = prootRuntime.startExternalProcess(
+                hostExecutable = binary,
+                guestExecutablePath = "/usr/local/bin/cloudflared",
+                arguments = listOf(
+                    "tunnel", "--protocol", "http2", "--edge-ip-version", "4",
+                    "--url", "http://127.0.0.1:$localPort", "--no-autoupdate", "--loglevel", "info"
+                ),
+                dnsServers = getAndroidDnsServers()
+            )
             process = child
 
             // Drain stdout continuously to avoid blocking cloudflared while it connects.
@@ -108,6 +115,21 @@ class CloudflaredTunnel(context: Context) {
         }
     }
 
+    private fun getAndroidDnsServers(): List<String> {
+        val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivity.activeNetwork
+            ?: error("Android has no active network. Connect to Wi-Fi or mobile data and retry.")
+        val properties = connectivity.getLinkProperties(network)
+            ?: error("Android could not provide network DNS settings.")
+        val servers = properties.dnsServers.mapNotNull { it.hostAddress }
+            .map { it.substringBefore('%') }
+            .filterNot { it == "127.0.0.1" || it == "::1" }
+            .distinct()
+        check(servers.isNotEmpty()) {
+            "Android returned no usable DNS server. Check the network or Private DNS settings."
+        }
+        return servers
+    }
     private fun ensureBinary(): File {
         // Use PackageManager-extracted nativeLibraryDir: filesDir may be mounted noexec.
         val target = File(appContext.applicationInfo.nativeLibraryDir, "libcloudflared.so")
