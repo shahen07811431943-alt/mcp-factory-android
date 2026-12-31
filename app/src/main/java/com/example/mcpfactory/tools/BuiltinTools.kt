@@ -10,6 +10,7 @@ import java.io.File
 
 private val McpFactoryJson=Json
 class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runtimes:Map<String,ToolRuntime>,private val androidTools:AndroidTools) {
+ private val httpTools = HttpTools(c)
  private val root=File(c.filesDir,"sandbox").apply{mkdirs()}
  private val databasePath=c.getDatabasePath("mcp_factory.db").absolutePath
  fun definitions():JsonArray {
@@ -20,6 +21,15 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
    Triple("write_file","Write a UTF-8 file inside the private sandbox.", """{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}"""),
    Triple("sql_query","Execute one read-only SELECT against mcp_factory.db.", """{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}"""),
    Triple("create_tool","Create a tested Python, JavaScript or restricted Shell tool.", """{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"language":{"type":"string","enum":["python","javascript","js","shell"]},"code":{"type":"string"},"test_code":{"type":"string"},"inputSchema":{"type":"object"}},"required":["name","description","code","test_code"]}"""),
+   Triple("http_request","Make an HTTP request to a public HTTP(S) endpoint. Private network destinations are blocked by default.", """{"type":"object","properties":{"url":{"type":"string"},"method":{"type":"string","enum":["GET","POST","PUT","DELETE","PATCH","HEAD"]},"headers":{"type":"object"},"body":{"type":"string"},"body_base64":{"type":"string"},"cookies":{"type":"string"},"timeout":{"type":"integer"},"follow_redirects":{"type":"boolean"},"allow_private":{"type":"boolean"},"user_agent":{"type":"string"}},"required":["url"]}"""),
+   Triple("http_download","Download a public HTTP(S) resource into the private sandbox (max 500 MB).", """{"type":"object","properties":{"url":{"type":"string"},"path":{"type":"string"},"headers":{"type":"object"},"sha256":{"type":"string"},"timeout":{"type":"integer"}},"required":["url","path"]}"""),
+   Triple("http_upload","Upload a sandbox file using PUT or POST.", """{"type":"object","properties":{"url":{"type":"string"},"path":{"type":"string"},"method":{"type":"string","enum":["PUT","POST"]},"headers":{"type":"object"}},"required":["url","path"]}"""),
+   Triple("http_set_cookie","Store a cookie for a domain.", """{"type":"object","properties":{"name":{"type":"string"},"value":{"type":"string"},"domain":{"type":"string"},"path":{"type":"string"}},"required":["name","value","domain"]}"""),
+   Triple("http_clear_cookies","Clear stored cookies, optionally for one domain.", """{"type":"object","properties":{"domain":{"type":"string"}}}"""),
+   Triple("http_set_proxy","Configure an HTTP or SOCKS5 proxy for subsequent requests.", """{"type":"object","properties":{"proxy_url":{"type":"string"}},"required":["proxy_url"]}"""),
+   Triple("http_clear_proxy","Remove the configured HTTP proxy.", """{"type":"object","properties":{}}"""),
+   Triple("http_get_user_agent","Return the configured HTTP User-Agent.", """{"type":"object","properties":{}}"""),
+   Triple("http_set_user_agent","Set the HTTP User-Agent.", """{"type":"object","properties":{"value":{"type":"string"}},"required":["value"]}"""),
    Triple("send_notification","Post an Android notification.", """{"type":"object","properties":{"title":{"type":"string"},"body":{"type":"string"}},"required":["title","body"]}"""),
    Triple("get_device_info","Read basic Android device information.", """{"type":"object","properties":{}}"""),
    Triple("list_installed_apps","List installed package identifiers.", """{"type":"object","properties":{}}"""),
@@ -33,6 +43,7 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
  fun call(name:String,a:JsonObject):String=when(name){
   "exec_command"->when(a["command"]?.jsonPrimitive?.content){"pwd"->root.canonicalPath;"ls"->root.list()?.sorted()?.joinToString("\n").orEmpty();"cat"->safe(a["path"]?.jsonPrimitive?.content?: "").readText(Charsets.UTF_8);"echo"->a["text"]?.jsonPrimitive?.content.orEmpty();"uname"->"Android";else->error("Command is not allowed")}
   "run_python"->runtimes.getValue("python").run(a["code"]?.jsonPrimitive?.content?: "","{}")
+  "http_request","http_download","http_upload","http_set_cookie","http_clear_cookies","http_set_proxy","http_clear_proxy","http_get_user_agent","http_set_user_agent"->httpTools.call(name,a)
   "send_notification"->androidTools.sendNotification(a["title"]?.jsonPrimitive?.content?: "",a["body"]?.jsonPrimitive?.content?: "")
   "get_device_info"->androidTools.getDeviceInfo()
   "list_installed_apps"->androidTools.listInstalledApps()

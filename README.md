@@ -139,3 +139,16 @@ See [docs/SECURITY.md](docs/SECURITY.md) for the threat model and v2.0 isolation
 ## Project status
 
 M2, M3, M6 and M8 source changes are present. M4 and M5 skeletons are present but are not functionally complete. M9 signing configuration is present, but a private keystore and signing credentials must be supplied by the owner. M1 and M7 are intentionally deferred. No tests or build have been run as part of this source-only work. Do not execute untrusted Python or install binaries through the incomplete skeletons.
+
+
+## HTTP client tools (M25)
+
+The MCP server exposes `http_request`, `http_download`, `http_upload`, `http_set_cookie`, `http_clear_cookies`, `http_set_proxy`, `http_clear_proxy`, `http_get_user_agent`, and `http_set_user_agent`.
+
+Example `tools/call` arguments for a public HTTPS GET:
+
+```json
+{"name":"http_request","arguments":{"url":"https://example.org/","method":"GET","timeout":20}}
+```
+
+Private, loopback, link-local, and selected reserved IP ranges are blocked by default, redirects are checked again, response bodies are limited to 10 MB, and downloads are limited to 500 MB. Proxy use requires explicit `allow_private=true` because the app cannot verify how a remote proxy resolves destination addresses. Only use a proxy you trust. HTTP tools have not yet been validated against live endpoints.

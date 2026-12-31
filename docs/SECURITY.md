@@ -39,3 +39,8 @@ Only activate reviewed code. Keep loopback binding. Never share the token. Regen
 ## Cloudflare Quick Tunnel exposure
 
 The Quick Tunnel forwards public HTTPS traffic to the app's loopback MCP endpoint. HTTPS protects transport to Cloudflare, but it does not make the endpoint private: possession of the temporary hostname and bearer token grants the same MCP capabilities as a local authenticated client. The app displays an explicit warning and uses a loopback upstream. Stop the tunnel when it is not needed. The cloudflared ARM64 executable is pinned to release 2026.12.1 and SHA-256 verified before execution. This checksum verifies artifact integrity against the pinned release digest; it is not a substitute for reviewing Cloudflare's release process.
+
+
+## HTTP client restrictions
+
+HTTP tools accept HTTP and HTTPS only. DNS results are checked against local/private/reserved address ranges before requests and on redirects. The OkHttp DNS resolver repeats the address check at connection time. Request and response limits are 10 MB; downloads and uploads are capped at 500 MB. Proxy use is disabled by the SSRF guard unless `allow_private=true` is explicitly set, because remote proxies may resolve hosts outside the device. Cookies and proxy configuration are stored in app-private SharedPreferences. These controls reduce SSRF exposure but are not a substitute for a dedicated network egress policy.
