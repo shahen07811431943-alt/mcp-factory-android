@@ -159,3 +159,10 @@ Private, loopback, link-local, and selected reserved IP ranges are blocked by de
 The MCP server now exposes `install_binary_tool` for the Termux aarch64 package index and `install_binary_from_url` for HTTPS artifacts with a mandatory SHA-256. Installation requires an on-device approval dialog. A successful executable is registered as `binary_<name>`; invoke it with an `arguments` string array, never a shell command.
 
 This implementation is ARM64-only and uses the Termux main repository metadata. It is not a universal Android/Linux package manager. Package dependency alternatives, package signatures, symlink-heavy packages, and non-Termux ABI compatibility are not fully handled. Packages such as ffmpeg and ImageMagick require device-specific verification before being considered supported.
+
+
+## Alpine Python runtime (M27)
+
+Dynamic tools may select `language: "python-alpine"`. The first use downloads the Termux ARM64 PRoot package and its declared dependencies, then downloads the pinned Alpine 3.23.8 aarch64 minirootfs from the official Alpine CDN. The rootfs checksum is read from Alpine's published `.sha256` file and verified before extraction. Python, pip, and certificates are installed with Alpine `apk`; packages are installed into a virtual environment through `install_python_package`.
+
+**Important security limitation:** PRoot is a userspace filesystem namespace, not a security sandbox. It shares the Android app UID, kernel and host network. It does not guarantee protection of app-private data or prevent all host access. The runtime is a convenience/compatibility environment only; do not execute untrusted code in it.

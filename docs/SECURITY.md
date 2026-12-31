@@ -49,3 +49,8 @@ HTTP tools accept HTTP and HTTPS only. DNS results are checked against local/pri
 ## Binary installation
 
 Binary installation is approval-gated, limited to ARM64 Termux packages, and checks each package's SHA-256 from the package index before extraction. External URL installation requires HTTPS and a caller-supplied SHA-256. Extracted files are restricted to executable and shared-library paths; symlinks are not installed. This is not a complete package manager: package signatures, all dependency alternatives, package conflicts, ABI portability, and all package layouts are not covered. Executables run in the app process context through linker64 and are not sandboxed. Do not install packages from untrusted sources.
+
+
+## PRoot / Alpine Python
+
+The `python-alpine` runtime provides an Alpine userspace root filesystem and a Python virtual environment through Termux PRoot. It does not create OS-enforced isolation. The PRoot process retains the Android application's UID and host kernel/network access; the absence of explicit bind mounts is not proof that app-private files are inaccessible. Do not use it as a security boundary or run untrusted code. Strong isolation requires a separate Android process identity or another OS-enforced sandbox, bounded IPC, network policy and resource controls.

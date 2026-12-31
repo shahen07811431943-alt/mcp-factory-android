@@ -26,7 +26,7 @@ class CreateToolHandler(private val registry:ToolRegistry,private val runtimes:M
   val runtime=runtimes[language]?:run{
    registry.save(ToolRecord(name,description,schema,code,ToolState.REJECTED,"Unsupported language: $requested",language=requested))
    registry.audit("reject","name=$name unsupported_language=$requested")
-   return "Tool rejected: unsupported language '$requested'. Supported: python, javascript, shell"
+   return "Tool rejected: unsupported language '$requested'. Supported: python, python-alpine, javascript, shell"
   }
   if(!approval(name,"$description (language=$language)")){
    registry.save(ToolRecord(name,description,schema,code,ToolState.REJECTED,"User denied activation",language=language))

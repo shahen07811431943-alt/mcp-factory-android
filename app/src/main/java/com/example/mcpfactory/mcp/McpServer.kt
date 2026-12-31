@@ -21,7 +21,7 @@ class McpServer(
     private val hostProvider: () -> String = { "127.0.0.1" },
     private val portProvider: () -> Int = { 8765 }
 ) {
-    private val runtimes: Map<String, ToolRuntime> = mapOf("python" to PythonRuntime(c), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())
+    private val runtimes: Map<String, ToolRuntime> = mapOf("python" to PythonRuntime(c), "python-alpine" to PRootRuntime(c, approval), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())
     private val androidTools = AndroidTools(c, registry, approval)
     private val builtins = BuiltinTools(c, registry, runtimes, androidTools, approval)
     private val factory = CreateToolHandler(registry, runtimes, approval)

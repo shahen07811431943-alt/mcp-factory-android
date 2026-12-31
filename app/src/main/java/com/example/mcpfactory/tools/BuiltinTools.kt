@@ -21,7 +21,7 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
    Triple("read_file","Read a UTF-8 file from the private sandbox.", """{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}"""),
    Triple("write_file","Write a UTF-8 file inside the private sandbox.", """{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}"""),
    Triple("sql_query","Execute one read-only SELECT against mcp_factory.db.", """{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}"""),
-   Triple("create_tool","Create a tested Python, JavaScript or restricted Shell tool.", """{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"language":{"type":"string","enum":["python","javascript","js","shell"]},"code":{"type":"string"},"test_code":{"type":"string"},"inputSchema":{"type":"object"}},"required":["name","description","code","test_code"]}"""),
+   Triple("create_tool","Create a tested Python, JavaScript or restricted Shell tool.", """{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"language":{"type":"string","enum":["python","javascript","js","shell","python-alpine"]},"code":{"type":"string"},"test_code":{"type":"string"},"inputSchema":{"type":"object"}},"required":["name","description","code","test_code"]}"""),
    Triple("http_request","Make an HTTP request to a public HTTP(S) endpoint. Private network destinations are blocked by default.", """{"type":"object","properties":{"url":{"type":"string"},"method":{"type":"string","enum":["GET","POST","PUT","DELETE","PATCH","HEAD"]},"headers":{"type":"object"},"body":{"type":"string"},"body_base64":{"type":"string"},"cookies":{"type":"string"},"timeout":{"type":"integer"},"follow_redirects":{"type":"boolean"},"allow_private":{"type":"boolean"},"user_agent":{"type":"string"}},"required":["url"]}"""),
    Triple("http_download","Download a public HTTP(S) resource into the private sandbox (max 500 MB).", """{"type":"object","properties":{"url":{"type":"string"},"path":{"type":"string"},"headers":{"type":"object"},"sha256":{"type":"string"},"timeout":{"type":"integer"}},"required":["url","path"]}"""),
    Triple("http_upload","Upload a sandbox file using PUT or POST.", """{"type":"object","properties":{"url":{"type":"string"},"path":{"type":"string"},"method":{"type":"string","enum":["PUT","POST"]},"headers":{"type":"object"}},"required":["url","path"]}"""),
@@ -33,6 +33,7 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
    Triple("http_set_user_agent","Set the HTTP User-Agent.", """{"type":"object","properties":{"value":{"type":"string"}},"required":["value"]}"""),
    Triple("install_binary_tool","Install a Termux ARM64 package and register its executable as an MCP tool after user approval.", """{"type":"object","properties":{"package_name":{"type":"string"}},"required":["package_name"]}"""),
    Triple("install_binary_from_url","Install an HTTPS binary/archive after mandatory SHA-256 verification and user approval.", """{"type":"object","properties":{"url":{"type":"string"},"name":{"type":"string"},"sha256":{"type":"string"}},"required":["url","name","sha256"]}"""),
+   Triple("install_python_package","Install a Python package into the Alpine PRoot virtual environment.", """{"type":"object","properties":{"package":{"type":"string"},"version":{"type":"string"}},"required":["package"]}"""),
    Triple("send_notification","Post an Android notification.", """{"type":"object","properties":{"title":{"type":"string"},"body":{"type":"string"}},"required":["title","body"]}"""),
    Triple("get_device_info","Read basic Android device information.", """{"type":"object","properties":{}}"""),
    Triple("list_installed_apps","List installed package identifiers.", """{"type":"object","properties":{}}"""),
@@ -44,11 +45,13 @@ class BuiltinTools(c:Context,private val registry:ToolRegistry,private val runti
   return JsonArray(specs.map{(n,d,s)->buildJsonObject{put("name",n);put("description",d);put("inputSchema",McpFactoryJson.parseToJsonElement(s))}})
  }
  fun call(name:String,a:JsonObject):String=when(name){
-  "exec_command"->when(a["command"]?.jsonPrimitive?.content){"pwd"->root.canonicalPath;"ls"->root.list()?.sorted()?.joinToString("\n").orEmpty();"cat"->safe(a["path"]?.jsonPrimitive?.content?: "").readText(Charsets.UTF_8);"echo"->a["text"]?.jsonPrimitive?.content.orEmpty();"uname"->"Android";else->error("Command is not allowed")}
+  "exec_command"->when(a["command"]?.jsonPrimitive?.content){"pwd"->root.canonicalPath;"ls"->root.list()?.sorted()?.joinToString("
+").orEmpty();"cat"->safe(a["path"]?.jsonPrimitive?.content?: "").readText(Charsets.UTF_8);"echo"->a["text"]?.jsonPrimitive?.content.orEmpty();"uname"->"Android";else->error("Command is not allowed")}
   "run_python"->runtimes.getValue("python").run(a["code"]?.jsonPrimitive?.content?: "","{}")
   "http_request","http_download","http_upload","http_set_cookie","http_clear_cookies","http_set_proxy","http_clear_proxy","http_get_user_agent","http_set_user_agent"->httpTools.call(name,a)
   "install_binary_tool"->binaryTools.installBinary(a["package_name"]?.jsonPrimitive?.content?:error("Missing package_name"))
   "install_binary_from_url"->binaryTools.installFromUrl(a["url"]?.jsonPrimitive?.content?:error("Missing url"),a["name"]?.jsonPrimitive?.content?:error("Missing name"),a["sha256"]?.jsonPrimitive?.content?:error("Missing sha256"))
+  "install_python_package"->(runtimes["python-alpine"] as? com.example.mcpfactory.runtime.PRootRuntime ?: error("Alpine runtime unavailable")).pipInstall(a["package"]?.jsonPrimitive?.content?:error("Missing package"),a["version"]?.jsonPrimitive?.contentOrNull.orEmpty())
   "send_notification"->androidTools.sendNotification(a["title"]?.jsonPrimitive?.content?: "",a["body"]?.jsonPrimitive?.content?: "")
   "get_device_info"->androidTools.getDeviceInfo()
   "list_installed_apps"->androidTools.listInstalledApps()
