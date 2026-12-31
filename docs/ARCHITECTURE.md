@@ -1,14 +1,16 @@
 # Architecture
 
-## Components
+## Runtime components
 
-- **MainActivity**: starts/stops the local server, displays the bearer token and manages the current tools/audit/settings UI.
-- **McpServer**: Ktor CIO HTTP server, JSON-RPC request handling, bearer authentication and rate limiting.
-- **BuiltinTools**: built-in command, file, SQL and Python tool dispatch.
-- **ToolRegistry**: SQLite-backed tool records and audit events.
-- **CreateToolHandler**: approval, test and activation lifecycle for dynamic tools.
-- **Runtime layer**: Chaquopy Python runtime, Rhino JavaScript runtime, restricted shell runtime and an incomplete linker64 sandbox skeleton.
-- **Binary installer**: Termux metadata/SHA-256 skeleton; installation is not complete.
+- **MainActivity**: server/tunnel controls, URL and token display, tool management, audit history, host/port settings, and PRoot enablement.
+- **McpServer**: Ktor CIO HTTP server, Bearer authentication, request throttling, and JSON-RPC dispatch.
+- **BuiltinTools**: core, Android, HTTP, binary-installation, and Python-package tools.
+- **ToolRegistry**: SQLite-backed tool definitions, lifecycle states, and audit events.
+- **CreateToolHandler**: approval, runtime test, and DRAFT → TESTING → VERIFIED → ACTIVE transition.
+- **Runtime layer**: Chaquopy Python, Rhino JavaScript, restricted Shell, and optional Alpine/PRoot Python.
+- **HttpClient**: OkHttp transport, cookies, proxy settings, redirects, DNS-based SSRF checks, and response limits.
+- **BinaryTools**: Termux ARM64 package metadata, SHA-256 verification, bounded dependency traversal, extraction, linker64 checks, and MCP registration.
+- **CloudflaredTunnel**: pinned ARM64 Cloudflare Quick Tunnel executable, SHA-256 verification, process lifecycle, and URL extraction.
 
 ## Request flow
 
@@ -16,36 +18,38 @@
 MCP client
    |
    v
-Ktor MCP endpoint
-   |
-   +--> bearer authentication / rate limit
+Cloudflare Quick Tunnel (optional)
    |
    v
-tools/list or tools/call
+127.0.0.1:<port>/mcp
    |
-   +--> BuiltinTools
-   |       |
-   |       +--> file / SQL / restricted command / platform helpers
-   |       +--> runtime dispatch (where wired)
+   v
+Ktor -> Bearer authentication -> rate limiter
    |
-   +--> CreateToolHandler
-           |
-           +--> user approval
-           +--> runtime test
-           +--> ToolRegistry state + audit
-           +--> ACTIVE or REJECTED
+   +--> tools/list -> BuiltinTools + ACTIVE registry tools
+   |
+   +--> tools/call
+          +--> core / Android / HTTP tools
+          +--> binary installer / binary_<name>
+          +--> pip package installation
+          +--> CreateToolHandler -> approval -> test -> registry
 ```
 
-## Tool lifecycle
+## Tool runtimes
 
-`DRAFT -> TESTING -> VERIFIED -> ACTIVE`
+- `python`: Chaquopy in the app process.
+- `javascript`: Rhino in the app process.
+- `shell`: restricted command runner.
+- `python-alpine`: PRoot + Alpine userspace with Python/pip. It shares the app UID and host network and is not an OS security boundary.
 
-A failed test or denied approval results in `REJECTED`. Users can disable an active tool, producing `DISABLED`.
+## Network behavior
 
-## Adding a language
+The MCP server binds to loopback by default. The optional Cloudflare Quick Tunnel forwards a public HTTPS hostname to the loopback endpoint. Bearer authentication remains required. The outbound HTTP client blocks local/private destinations by default and checks redirects.
 
-Implement `ToolRuntime` with a stable `language` identifier, bounded `run(code, argsJson)`, and a meaningful `test(code, testCode)`. Then persist the language in tool records, select the runtime during create_tool and tools/call, add schema validation and instrumentation tests. Do not register a runtime as supported until the full create/list/call path is integrated.
+## Binary package behavior
 
-## Security boundary
+The Termux installer targets ARM64. It retrieves package metadata, resolves a bounded dependency graph, verifies package SHA-256, extracts selected binaries/libraries, tests through linker64, and registers MCP tools. Repository signature verification, all dependency alternatives, symlinks, conflicts, and ABI portability are not fully covered.
 
-The current Python runtime is in-process. The sandbox runtime is a skeleton. Neither the interface abstraction nor a subprocess command template is proof of isolation. See SECURITY.md.
+## Security boundaries
+
+Approval is a consent gate, not a sandbox. Chaquopy, Rhino, shell, and installed binaries run with app process privileges. PRoot provides a userspace filesystem view, not OS-enforced isolation. See [SECURITY.md](SECURITY.md).

@@ -1,44 +1,67 @@
 # Testing
 
-## Local prerequisites
+## Build
 
-- JDK 17
-- Android SDK / platform 35 and build tools
-- Android device or emulator for instrumentation tests
-- adb, curl, bash and Python 3 for the MCP script
-
-## Build and install
-
-From the repository root:
+Requirements: JDK 17, Android SDK/platform 35, build tools 35.0.0, Python 3.12, and Gradle 8.9.
 
 ```sh
 gradle --no-daemon assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Open the app and press **Start MCP Server**. Copy the bearer token shown in the UI.
+## Instrumentation
 
-## Run MCP end-to-end checks
+```sh
+gradle --no-daemon connectedDebugAndroidTest
+```
 
-For a USB-connected phone:
+### Test source inventory
+
+There are 21 instrumentation test source files:
+
+- `AndroidToolsMCPTest.kt`
+- `BinaryInstallerTest.kt`
+- `BuiltinToolsTest.kt`
+- `CreateToolFlowTest.kt`
+- `EndToEndTest.kt`
+- `ErrorHandlingTest.kt`
+- `HostConfigTest.kt`
+- `JavaScriptRuntimeTest.kt`
+- `LanguageMatrixTest.kt`
+- `LanguageSelectionTest.kt`
+- `PythonPathStillWorksTest.kt`
+- `SandboxedPythonRuntimeTest.kt`
+- `ShellRuntimeTest.kt`
+- `SmokeTest.kt`
+- `SmsPermissionTest.kt`
+- `ToolSecurityTest.kt`
+- `UnknownLanguageTest.kt`
+- `TunnelManagerTest.kt`
+- `HttpToolsTest.kt`
+- `BinaryInstallTest.kt`
+- `PRootRuntimeTest.kt`
+
+These are test sources, not passing test results. Some older tests may still use constructors that need reconciliation with current APIs.
+
+## MCP HTTP end-to-end
+
+With the app running on a connected phone:
 
 ```sh
 adb reverse tcp:8765 tcp:8765
 MCP_TOKEN='YOUR_TOKEN' MCP_URL='http://127.0.0.1:8765' bash tests/mcp-e2e.sh
 ```
 
-For a trusted external tunnel endpoint, set MCP_URL to its base URL. See EXTERNAL_ACCESS.md. Do not expose the bearer token in shell history or logs.
+The script exercises initialize, tools/list, create_tool, tools/call, and /health. It has not been executed.
 
-## Instrumentation tests currently present
+## M24–M27 integration tests still required
 
-- `BuiltinToolsTest.kt`: built-in tool tests.
-- `CreateToolFlowTest.kt`: Python tool creation, dict access and rejection.
-- `SandboxedPythonRuntimeTest.kt`: incomplete linker64 skeleton behavior.
-- `BinaryInstallerTest.kt`: SHA-256 mismatch rejection.
-- `JavaScriptRuntimeTest.kt`: Rhino function execution.
-- `ShellRuntimeTest.kt`: restricted echo/list behavior.
-- `AndroidToolsTest.kt`: not yet present; platform helper tests remain to be added.
+- Tunnel: download, SHA-256 verification, startup URL, timeout, stop/restart.
+- HTTP: mock-server GET/POST, headers, cookies, redirects, SSRF/DNS cases, proxy auth, streaming and limits.
+- Binaries: install jq/curl/ffmpeg/ImageMagick on ARM64, resolve dependencies, verify and invoke.
+- PRoot: download/extract, run Python, pip install, and lifecycle on ARM64. PRoot is not a security sandbox.
+- Android tools: test all seven platform tools and permission/foreground requirements.
+- MCP client: validate each intended client. Full Streamable HTTP GET/SSE behavior is not claimed.
 
-## Important validation status
+## Deferred validation
 
-These test sources have not been run in this source-only phase. The runtime integration and platform-tool registration are incomplete. A successful build and passing instrumentation run are required before release. M1 emulator smoke and M7 real-device checks are intentionally deferred.
+M1 emulator validation and M7 real-device validation remain deferred. No Gradle build, instrumentation test, emulator test, real-device test, or GitHub Actions workflow has been run during these changes.
