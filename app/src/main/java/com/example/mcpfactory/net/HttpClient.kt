@@ -209,7 +209,7 @@ class HttpClient(context: Context) {
                 val key = COOKIE_PREFIX + cookie.domain
                 val existing = prefs.getStringSet(key, emptySet()).orEmpty().toMutableSet()
                 existing.removeAll { it.substringBefore(';').substringBefore('=') == cookie.name }
-                existing.add("${cookie.name=${cookie.value}; Domain=${cookie.domain}; Path=${cookie.path}")
+                existing.add("${cookie.name}=${cookie.value}; Domain=${cookie.domain}; Path=${cookie.path}")
                 editor.putStringSet(key, existing)
             }
             editor.apply()
