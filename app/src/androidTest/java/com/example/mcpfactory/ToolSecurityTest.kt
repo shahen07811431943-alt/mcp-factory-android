@@ -24,7 +24,7 @@ class ToolSecurityTest {
         for (path in listOf("/etc/passwd", "/proc/self/environ")) {
             var rejected = false
             try {
-                tools.call("read_file", buildJsonObject { put("path", path) })
+                tools.call("exec_command", buildJsonObject { put("command", "cat"); put("path", path) })
             } catch (_: IllegalArgumentException) {
                 rejected = true
             }
@@ -38,7 +38,7 @@ class ToolSecurityTest {
             java.nio.file.Files.createSymbolicLink(link.toPath(), File("/etc/passwd").toPath())
             var rejected = false
             try {
-                tools.call("read_file", buildJsonObject { put("path", "outside-link") })
+                tools.call("exec_command", buildJsonObject { put("command", "cat"); put("path", "outside-link") })
             } catch (_: IllegalArgumentException) {
                 rejected = true
             }
@@ -54,7 +54,7 @@ class ToolSecurityTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val runtime = PythonRuntime(context)
         val result = runtime.runTool(
-            "def run(args):\\n    return args['a'] + args['b']",
+            "def run(args):\n    return args['a'] + args['b']",
             """{"a":2,"b":3}"""
         )
         assertTrue("Dynamic run(args) must receive decoded JSON arguments", result == "5")
