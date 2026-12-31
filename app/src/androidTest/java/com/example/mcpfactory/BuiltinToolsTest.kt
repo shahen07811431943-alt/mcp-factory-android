@@ -4,6 +4,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mcpfactory.factory.CreateToolHandler
 import com.example.mcpfactory.runtime.PythonRuntime
+import com.example.mcpfactory.runtime.JavaScriptRuntime
+import com.example.mcpfactory.runtime.ShellRuntime
+import com.example.mcpfactory.tools.AndroidTools
 import com.example.mcpfactory.tools.BuiltinTools
 import com.example.mcpfactory.tools.ToolRegistry
 import com.example.mcpfactory.tools.ToolState
@@ -23,7 +26,9 @@ class BuiltinToolsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
-                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                val py = PythonRuntime(activity)
+                val runtimes = mapOf("python" to py, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())
+                val tools = BuiltinTools(activity, registry, runtimes, AndroidTools(activity, registry) { _, _ -> true })
                 val result = tools.call("exec_command", buildJsonObject { put("command", "pwd") })
                 assertEquals(File(activity.filesDir, "sandbox").canonicalPath, result)
                 registry.close()
@@ -100,7 +105,8 @@ class BuiltinToolsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
-                val handler = CreateToolHandler(registry, PythonRuntime(activity)) { _, _ -> true }
+                val py = PythonRuntime(activity)
+                val handler = CreateToolHandler(registry, mapOf("python" to py, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())) { _, _ -> true }
                 handler.create(buildJsonObject {
                     put("name", "m2_test_tool")
                     put("description", "M2 instrumentation test tool")
