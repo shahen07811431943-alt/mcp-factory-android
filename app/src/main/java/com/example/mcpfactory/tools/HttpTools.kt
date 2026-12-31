@@ -92,7 +92,7 @@ class HttpTools(context: Context) {
         if (expected.isNotBlank()) require(digest.equals(expected, true)) { "SHA-256 mismatch; file not saved" }
         destination.parentFile?.mkdirs()
         destination.writeBytes(result.body)
-        buildJsonObject { put("path", args.requiredString("path")); put("size", result.body.size); put("sha256", digest) }.toString()
+        return buildJsonObject { put("path", args.requiredString("path")); put("size", result.body.size); put("sha256", digest) }.toString()
     }
 
     private fun upload(args: JsonObject): String {
@@ -105,7 +105,7 @@ class HttpTools(context: Context) {
             headers["Content-Type"] = contentType(file.extension)
         }
         val result = client.request(args.requiredString("url"), method, headers, file.readBytes(), timeoutSeconds = 120)
-        buildJsonObject { put("status", result.status); put("response", result.body.toString(Charsets.UTF_8).take(65536)); put("size", file.length()) }.toString()
+        return buildJsonObject { put("status", result.status); put("response", result.body.toString(Charsets.UTF_8).take(65536)); put("size", file.length()) }.toString()
     }
 
     private fun safePath(path: String): File {
