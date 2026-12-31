@@ -65,6 +65,10 @@ Open the app, press Start MCP Server, and copy the displayed bearer token. To ru
 
 The script initializes the protocol, verifies all six built-ins, requests creation of add_numbers, calls it with (2, 3) and (5, 7), then checks /health. Approve the tool-creation dialog on the phone when it appears. If you configured a different server port, use that port in both the adb reverse command and MCP_BASE_URL.
 
+## External access
+
+See [docs/EXTERNAL_ACCESS.md](docs/EXTERNAL_ACCESS.md) for temporary Cloudflare Quick Tunnel testing and private Tailscale access. The server remains bound to loopback; a configurable network bind address has not been implemented.
+
 ## Release signing
 
 No signing keystore or private key is committed to this repository. Create and protect your own keystore:
