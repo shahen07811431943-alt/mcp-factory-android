@@ -41,40 +41,52 @@ class CloudflaredTunnel(context: Context) {
             stopProcess()
             val child = ProcessBuilder(
                 binary.absolutePath,
-                "tunnel", "--url", "http://127.0.0.1:$localPort", "--no-autoupdate"
+                "tunnel", "--protocol", "http2", "--edge-ip-version", "4",
+                "--url", "http://127.0.0.1:$localPort", "--no-autoupdate", "--loglevel", "info"
             ).redirectErrorStream(true).start()
             process = child
-            val reader = child.inputStream.bufferedReader()
-            val deadline = System.nanoTime() + 30_000_000_000L
+
+            // Drain stdout continuously to avoid blocking cloudflared while it connects.
+            val output = java.util.concurrent.LinkedBlockingQueue<String>()
+            Thread({
+                runCatching {
+                    child.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line -> output.offer(line) }
+                    }
+                }
+            }, "cloudflared-output").apply { isDaemon = true; start() }
+
+            val recentLogs = ArrayDeque<String>()
+            val deadline = System.nanoTime() + 90_000_000_000L
             var publicUrl: String? = null
             while (System.nanoTime() < deadline && child.isAlive && publicUrl == null) {
-                if (reader.ready()) {
-                    val line = reader.readLine() ?: break
+                val line = output.poll(250, java.util.concurrent.TimeUnit.MILLISECONDS)
+                if (line != null) {
+                    if (recentLogs.size >= 12) recentLogs.removeFirst()
+                    recentLogs.addLast(line.take(240))
                     publicUrl = extractPublicUrl(line)
-                } else {
-                    delay(100)
                 }
             }
             if (publicUrl == null) {
+                val exit = if (child.isAlive) "still running" else "exit code ${runCatching { child.exitValue() }.getOrDefault(-1)}"
+                val details = recentLogs.joinToString(" | ").ifBlank { "No output received from cloudflared" }
                 stopProcess()
-                emit(TunnelState.Error("Cloudflared did not provide a Quick Tunnel URL within 30 seconds"))
+                emit(TunnelState.Error("Quick Tunnel URL not received after 90 seconds ($exit). Logs: $details"))
                 return@flow
             }
             emit(TunnelState.Running(publicUrl))
             while (child.isAlive) {
-                if (reader.ready()) {
-                    val line = reader.readLine() ?: break
-                    val replacement = extractPublicUrl(line)
-                    if (replacement != null && replacement != publicUrl) {
-                        publicUrl = replacement
-                        emit(TunnelState.Running(replacement))
-                    }
-                } else {
-                    delay(250)
+                val line = output.poll(500, java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+                if (recentLogs.size >= 12) recentLogs.removeFirst()
+                recentLogs.addLast(line.take(240))
+                val replacement = extractPublicUrl(line)
+                if (replacement != null && replacement != publicUrl) {
+                    publicUrl = replacement
+                    emit(TunnelState.Running(replacement))
                 }
             }
             if (process === child) process = null
-            emit(TunnelState.Stopped)
+            emit(TunnelState.Error("Cloudflared stopped unexpectedly. Logs: " + recentLogs.joinToString(" | ")))
         } catch (e: Exception) {
             stopProcess()
             emit(TunnelState.Error("${e.javaClass.simpleName}: ${e.message ?: "Tunnel startup failed"}"))
