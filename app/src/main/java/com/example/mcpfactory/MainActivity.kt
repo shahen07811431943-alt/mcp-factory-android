@@ -310,7 +310,8 @@ private fun ToolCard(
             Text(tool.name, style = MaterialTheme.typography.titleMedium)
             Text("State: ${tool.state}")
             Text(tool.description)
-            Text("Input schema: ${tool.inputSchema}")\n            Text("Python code: ${tool.code}")
+            Text("Input schema: ${tool.inputSchema}")
+            Text("Code (${tool.language}): ${tool.code}")
             tool.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
