@@ -27,7 +27,7 @@ class McpServer(c:Context,private val registry:ToolRegistry,private val auth:Aut
  try{val result=when(method){
  "initialize"->buildJsonObject{put("protocolVersion","2024-11-05");put("capabilities",buildJsonObject{put("tools",buildJsonObject{put("listChanged",true)})});put("serverInfo",buildJsonObject{put("name","mcp-factory-android");put("version","1.0.0")})}
  "ping"->buildJsonObject{}
- "tools/list"->buildJsonObject{put("tools",JsonArray(registry.activeTools().map{t->buildJsonObject{put("name",t.name);put("description",t.description);put("inputSchema",McpProtocol.json.parseToJsonElement(t.inputSchema))}}))}
+ "tools/list"->buildJsonObject{put("tools",JsonArray(builtins.definitions().toList()+registry.activeTools().map{t->buildJsonObject{put("name",t.name);put("description",t.description);put("inputSchema",McpProtocol.json.parseToJsonElement(t.inputSchema))}}))}
  "tools/call"->{val n=p["name"]?.jsonPrimitive?.content?:error("Missing name");val a=p["arguments"]?.jsonObject?:buildJsonObject{};val out=if(n=="create_tool")factory.create(a)else builtins.call(n,a);buildJsonObject{put("content",buildJsonArray{add(buildJsonObject{put("type","text");put("text",out)})})}}
  else->error("Unknown method: "+method)}
  if(id!=null)call.respondText(McpProtocol.response(id,result).toString(),io.ktor.http.ContentType.Application.Json)else call.respond(io.ktor.http.HttpStatusCode.Accepted)
