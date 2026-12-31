@@ -93,6 +93,64 @@ class PRootRuntime(
 
     fun isInstalled(): Boolean = rootfs.isDirectory && File(rootfs, "opt/mcp-venv/bin/python").isFile && prootBin.isFile
 
+    /**
+     * Starts a Linux ARM64 executable inside the Alpine PRoot filesystem.
+     * A real resolv.conf populated from Android LinkProperties avoids Go's
+     * Linux resolver falling back to the unavailable [::1]:53 stub on Android.
+     */
+    fun startExternalProcess(
+        hostExecutable: File,
+        guestExecutablePath: String,
+        arguments: List<String>,
+        dnsServers: List<String>
+    ): Process {
+        require(hostExecutable.isFile) { "External executable is missing" }
+        require(guestExecutablePath.startsWith("/usr/local/bin/") && !guestExecutablePath.contains("..")) {
+            "Invalid guest executable path"
+        }
+        require(dnsServers.isNotEmpty()) { "Android did not provide usable DNS servers for PRoot" }
+        synchronized(lock) {
+            root.mkdirs()
+            installProot()
+            installAlpineRootfs()
+
+            val validDns = dnsServers.map { it.substringBefore('%') }
+                .filter { it.matches(Regex("[0-9a-fA-F:.]+")) }
+                .filterNot { it == "127.0.0.1" || it == "::1" }
+                .distinct()
+            check(validDns.isNotEmpty()) { "No non-loopback Android DNS server is available" }
+
+            val resolver = File(rootfs, "etc/resolv.conf")
+            resolver.parentFile?.mkdirs()
+            Files.deleteIfExists(resolver.toPath())
+            resolver.writeText(validDns.joinToString("\n") { "nameserver $it" } + "\n", Charsets.US_ASCII)
+
+            val guestExecutable = File(rootfs, guestExecutablePath.removePrefix("/"))
+            guestExecutable.parentFile?.mkdirs()
+            hostExecutable.inputStream().use { input ->
+                FileOutputStream(guestExecutable).use { output -> input.copyTo(output) }
+            }
+            check(guestExecutable.setExecutable(true, false)) { "Unable to prepare executable inside PRoot" }
+
+            val caBundle = File(rootfs, "etc/ssl/certs/ca-certificates.crt")
+            if (!caBundle.isFile) {
+                runInRoot(listOf("/sbin/apk", "add", "--no-cache", "ca-certificates"), 180)
+            }
+            check(caBundle.isFile) { "Alpine CA certificates are unavailable" }
+        }
+
+        val command = mutableListOf(
+            "/system/bin/linker64", prootBin.absolutePath,
+            "-r", rootfs.absolutePath, "-0", "-b", "/dev", "-w", "/root",
+            guestExecutablePath
+        )
+        command.addAll(arguments)
+        return ProcessBuilder(command)
+            .redirectErrorStream(true)
+            .apply { environment()["LD_LIBRARY_PATH"] = prootLib.absolutePath }
+            .start()
+    }
+
     private fun ensurePython() {
         check(enabled) { "Alpine PRoot runtime is disabled in Settings" }
         if (initialized && File(rootfs, "opt/mcp-venv/bin/python").isFile) return
