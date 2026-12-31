@@ -21,7 +21,7 @@ class BuiltinTools(c: Context, private val registry: ToolRegistry, private val p
             Triple("read_file", "Read a UTF-8 file from the private sandbox.", """{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}"""),
             Triple("write_file", "Write a UTF-8 file inside the private sandbox.", """{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}"""),
             Triple("sql_query", "Execute one read-only SELECT against mcp_factory.db and return JSON rows.", """{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}"""),
-            Triple("create_tool", "Test and register a Python tool. User approval is required before activation.", """{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"test_code":{"type":"string"},"inputSchema":{"type":"object"}},"required":["name","description","test_code"]}""")
+            Triple("create_tool", "Test and register a Python tool. User approval is required before activation.", """{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"code":{"type":"string"},"test_code":{"type":"string"},"inputSchema":{"type":"object"}},"required":["name","description","code","test_code"]}""")
         )
         return JsonArray(specs.map { (name, description, schema) ->
             buildJsonObject {
