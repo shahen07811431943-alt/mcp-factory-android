@@ -13,7 +13,13 @@ import io.ktor.server.routing.*
 import kotlinx.serialization.json.*
 import java.util.concurrent.ConcurrentHashMap
 
-class McpServer(\n    c: Context,\n    private val registry: ToolRegistry,\n    private val auth: Auth,\n    approval: (String, String) -> Boolean,\n    private val portProvider: () -> Int = { 8765 }\n) {
+class McpServer(
+    c: Context,
+    private val registry: ToolRegistry,
+    private val auth: Auth,
+    approval: (String, String) -> Boolean,
+    private val portProvider: () -> Int = { 8765 }
+) {
     private val python = PythonRuntime(c)
     private val builtins = BuiltinTools(c, registry, python)
     private val factory = CreateToolHandler(registry, python, approval)
