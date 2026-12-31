@@ -28,7 +28,7 @@ class BuiltinToolsTest {
                 val registry = ToolRegistry(activity)
                 val py = PythonRuntime(activity)
                 val runtimes = mapOf("python" to py, "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime())
-                val tools = BuiltinTools(activity, registry, runtimes, AndroidTools(activity, registry) { _, _ -> true })
+                val tools = BuiltinTools(activity, registry, runtimes, AndroidTools(activity, registry) { _, _ -> true }) { _, _ -> true }
                 val result = tools.call("exec_command", buildJsonObject { put("command", "pwd") })
                 assertEquals(File(activity.filesDir, "sandbox").canonicalPath, result)
                 registry.close()
@@ -41,7 +41,7 @@ class BuiltinToolsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
-                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                val tools = BuiltinTools(activity, registry, mapOf("python" to PythonRuntime(activity), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()), AndroidTools(activity, registry) { _, _ -> true }) { _, _ -> true }
                 assertEquals("2", tools.call("run_python", buildJsonObject {
                     put("code", "print(1 + 1)")
                 }).trim())
@@ -55,7 +55,7 @@ class BuiltinToolsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
-                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                val tools = BuiltinTools(activity, registry, mapOf("python" to PythonRuntime(activity), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()), AndroidTools(activity, registry) { _, _ -> true }) { _, _ -> true }
                 val expected = "mcp-read-test"
                 tools.call("write_file", buildJsonObject {
                     put("path", "read-test.txt")
@@ -74,7 +74,7 @@ class BuiltinToolsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
-                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                val tools = BuiltinTools(activity, registry, mapOf("python" to PythonRuntime(activity), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()), AndroidTools(activity, registry) { _, _ -> true }) { _, _ -> true }
                 tools.call("write_file", buildJsonObject {
                     put("path", "write-test.txt")
                     put("content", "persisted")
@@ -90,7 +90,7 @@ class BuiltinToolsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val registry = ToolRegistry(activity)
-                val tools = BuiltinTools(activity, registry, PythonRuntime(activity))
+                val tools = BuiltinTools(activity, registry, mapOf("python" to PythonRuntime(activity), "javascript" to JavaScriptRuntime(), "shell" to ShellRuntime()), AndroidTools(activity, registry) { _, _ -> true }) { _, _ -> true }
                 val result = tools.call("sql_query", buildJsonObject {
                     put("query", "SELECT * FROM tools")
                 })
