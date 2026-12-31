@@ -84,7 +84,14 @@ class TermuxBinaryInstaller : BinaryInstaller {
     }
 
     override fun downloadDeb(url: String, targetFile: File) {
-        require(URL(url).protocol == "https") { "Binary downloads require HTTPS" }
+        val parsed = URL(url)
+        require(parsed.protocol == "https" && !parsed.host.isNullOrBlank()) { "Binary downloads require an HTTPS host" }
+        java.net.InetAddress.getAllByName(parsed.host).forEach { address ->
+            require(!(address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+                address.isSiteLocalAddress || address.isMulticastAddress)) {
+                "Binary download host resolves to a private or local address"
+            }
+        }
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
