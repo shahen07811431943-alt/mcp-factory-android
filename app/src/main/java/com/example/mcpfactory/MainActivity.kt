@@ -401,7 +401,7 @@ class MainActivity : ComponentActivity() {
                         approved.set(false)
                         latch.countDown()
                     }
-                    .setOnإلغاءListener {
+                    .setOnCancelListener {
                         approved.set(false)
                         latch.countDown()
                     }
