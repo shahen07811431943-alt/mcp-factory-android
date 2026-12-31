@@ -23,3 +23,8 @@
 - List tests added and tests actually run.
 - Call out incomplete functionality explicitly.
 - Do not merge a release candidate before build, instrumentation and device checks are complete.
+
+
+## Workflow policy
+
+Both Android workflows must remain configured for manual `workflow_dispatch` only. Do not add automatic push, pull-request, or scheduled triggers without explicit project-owner approval.

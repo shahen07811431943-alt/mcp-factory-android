@@ -385,8 +385,8 @@ class MainActivity : ComponentActivity() {
                     .setTitle("Approve tool activation?")
                     .setMessage(
                         "Tool: $name\n\nDescription: $description" +
-                            "\n\nCapabilities: executes Python code in this application's process. " +
-                            "This version does not provide OS-enforced per-tool file or network isolation."
+                            "\n\nCapabilities may include code execution, binary execution, HTTP requests, and Android platform actions. " +
+                            "PRoot is not an OS security sandbox; only approve tools you trust."
                     )
                     .setPositiveButton("Approve") { _, _ ->
                         approved.set(true)
