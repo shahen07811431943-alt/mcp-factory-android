@@ -33,6 +33,15 @@ An Android application that exposes a local MCP server over loopback. The Androi
 - These tests have been authored but have not been executed. No emulator or CI validation is claimed.
 - tests/mcp-e2e.sh is a local HTTP-level test script.
 
+## Supported tool languages
+
+- **Python:** Chaquopy, in-process. Trusted code only; not OS-isolated.
+- **JavaScript:** Rhino embedded JavaScript engine. Tools expose `function run(args) { ... }`.
+- **Shell:** restricted `/system/bin/sh` runner. Only `pwd`, `ls`, `cat`, `echo`, and `uname` are accepted; shell operators, substitutions, multiline commands, absolute paths and parent traversal are rejected.
+- **C:** deferred to v2.0. No C compiler or interpreter is shipped.
+
+The language runtime implementations are present, but the end-to-end `create_tool` language-selection and persistence path is not yet complete. Do not assume JavaScript or Shell tools can be registered and called through MCP until that integration is finished and tested.
+
 ## Local build and test
 
 Requirements: JDK 17, Android SDK 35, Android platform/build tools 35.0.0, Python 3.12, Gradle 8.9, adb, curl, and python3.
