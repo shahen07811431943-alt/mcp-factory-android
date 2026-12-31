@@ -75,6 +75,29 @@ Then run:
 
 The signed APK is written to app/build/outputs/apk/release/app-release.apk. Keep the keystore and passwords outside Git. The manually dispatched GitHub build workflow produces a release APK only when the repository secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD are configured. The workflows are currently configured for manual dispatch only; automatic push and pull-request triggers are disabled.
 
+## Python isolation (M4)
+
+**Current state: not isolated.** The production runtime remains Chaquopy inside the Android application process. The app-private file boundary used by file tools does not restrict Python, and no network or OS resource isolation is enforced.
+
+A common `PythonRunner` interface now exists. `PythonRuntime` implements it using Chaquopy, while `SandboxedPythonRuntime` is only a `ProcessBuilder` skeleton that prepares a command using `/system/bin/linker64` and then explicitly throws `NotImplementedError`. It is not wired as the active runtime and must not be described as a working sandbox.
+
+Completing this design requires:
+- A compatible Android `libpython3.12.so`, Python standard library and native dependencies for each supported ABI.
+- A verified linker64 invocation and controlled runtime/library search paths.
+- A bounded IPC protocol between the app and worker process.
+- OS-enforced file and network restrictions plus CPU, memory, execution-time and output limits.
+- Lifecycle management and termination of the worker process.
+
+## install_binary_tool (M5)
+
+**Current state: installer skeleton only.** `BinaryInstaller` and `TermuxBinaryInstaller` define metadata retrieval, SHA-256 verification, .deb extraction and linker64 execution. SHA-256 verification is implemented and rejects invalid hash strings, missing files and mismatches.
+
+The official Termux aarch64 package index configured in the skeleton is:
+
+`https://packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages`
+
+Metadata retrieval, safe .deb extraction, dependency resolution, linker64 execution and MCP tool registration are TODOs. A package SHA-256 must be obtained from the official metadata and verified against the downloaded artifact before extraction; no fixed hash is invented or trusted in this skeleton. The installer does not currently install jq or expose a functioning `install_binary_tool` MCP tool.
+
 ## Security status and limitations
 
 - Loopback binding and bearer-token authentication limit the server to local clients with the token. The token is a local access credential; do not share it publicly.
@@ -88,4 +111,4 @@ The signed APK is written to app/build/outputs/apk/release/app-release.apk. Keep
 
 ## Project status
 
-M2, M3, M6, M8, and the source configuration for M9 have been added or updated. M1 and M7 are intentionally deferred. M4 and M5 remain unresolved for the security and provenance reasons above. M10 documentation is updated, but the project is not yet ready for a release build or untrusted-code use until the unresolved work and source-level issues are addressed and the tests are run.
+M2, M3, M6 and M8 source changes are present. M4 and M5 skeletons are present but are not functionally complete. M9 signing configuration is present, but a private keystore and signing credentials must be supplied by the owner. M1 and M7 are intentionally deferred. No tests or build have been run as part of this source-only work. Do not execute untrusted Python or install binaries through the incomplete skeletons.
