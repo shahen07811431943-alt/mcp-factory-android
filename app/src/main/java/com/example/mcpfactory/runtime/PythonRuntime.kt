@@ -6,7 +6,8 @@ import com.chaquo.python.android.AndroidPlatform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class PythonRuntime(context: Context) : PythonRunner {
+class PythonRuntime(context: Context) : PythonRunner, ToolRuntime {
+    override val language: String = "python"
     init {
         if (!Python.isStarted()) {
             Python.start(AndroidPlatform(context.applicationContext))
@@ -43,6 +44,15 @@ class PythonRuntime(context: Context) : PythonRunner {
         val arguments = python.getModule("json").callAttr("loads", argumentsJson)
         val result = module.callAttr("run", arguments)
         return result.toString()
+    }
+
+    override fun run(code: String, argsJson: String): String = runTool(code, argsJson)
+
+    override fun test(code: String, testCode: String): Boolean = try {
+        run("$code\\n$testCode")
+        true
+    } catch (_: Exception) {
+        false
     }
 
     override suspend fun runAsync(code: String): String =
