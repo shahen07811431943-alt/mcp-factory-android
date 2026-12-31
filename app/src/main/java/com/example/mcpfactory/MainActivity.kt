@@ -23,6 +23,9 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
+              CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 var running by remember { mutableStateOf(serverRunning) }
                 var selectedTab by remember { mutableIntStateOf(0) }
                 var tools by remember { mutableStateOf(registry.allTools()) }
@@ -131,7 +135,7 @@ class MainActivity : ComponentActivity() {
                             try {
                                 val port = portText.toIntOrNull()
                                 if (port == null || port !in 1024..65535) {
-                                    message = "Enter a valid port before starting the tunnel"
+                                    message = "أدخل منفذاً صالحاً قبل تشغيل النفق"
                                 } else {
                                     preferences.edit().putString("host", "127.0.0.1").putInt("port", port).apply()
                                     hostText = "127.0.0.1"
@@ -271,13 +275,13 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(
                                 value = hostText,
                                 onValueChange = { hostText = it.trim() },
-                                label = { Text("Server host (127.0.0.1 or 0.0.0.0)") },
+                                label = { Text("عنوان الخادم (127.0.0.1 أو 0.0.0.0)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Button(onClick = {
                                 if (hostText != "127.0.0.1" && hostText != "0.0.0.0") {
-                                    message = "Host must be 127.0.0.1 or 0.0.0.0"
+                                    message = "يجب أن يكون العنوان 127.0.0.1 أو 0.0.0.0"
                                 } else {
                                     val saveHost = {
                                         preferences.edit().putString("host", hostText).apply()
@@ -286,10 +290,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (hostText == "0.0.0.0") {
                                         android.app.AlertDialog.Builder(this@MainActivity)
-                                            .setTitle("Network exposure warning")
-                                            .setMessage("This exposes the server to the network. Ensure you use Tailscale or an encrypted tunnel.")
-                                            .setPositiveButton("Continue") { _, _ -> saveHost() }
-                                            .setNegativeButton("Cancel", null)
+                                            .setTitle("تحذير أمني للشبكة")
+                                            .setMessage("هذا يتيح الوصول إلى الخادم عبر الشبكة. تأكد من استخدام نفق مشفر.")
+                                            .setPositiveButton("متابعة") { _, _ -> saveHost() }
+                                            .setNegativeButton("إلغاء", null)
                                             .show()
                                     } else saveHost()
                                 }
@@ -302,7 +306,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(
                                 value = portText,
                                 onValueChange = { portText = it.filter(Char::isDigit).take(5) },
-                                label = { Text("Server port (1024-65535)") },
+                                label = { Text("منفذ الخادم (1024-65535)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -310,7 +314,7 @@ class MainActivity : ComponentActivity() {
                                 onClick = {
                                     val port = portText.toIntOrNull()
                                     if (port == null || port !in 1024..65535) {
-                                        message = "Enter a valid port from 1024 to 65535"
+                                        message = "أدخل منفذاً بين 1024 و65535"
                                     } else {
                                         preferences.edit().putInt("port", port).apply()
                                         if (running) {
@@ -357,6 +361,7 @@ class MainActivity : ComponentActivity() {
                     if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.padding(bottom = 2.dp))
                 }
+              }
             }
         }
     }
@@ -382,21 +387,21 @@ class MainActivity : ComponentActivity() {
                 latch.countDown()
             } else {
                 android.app.AlertDialog.Builder(this)
-                    .setTitle("Approve tool activation?")
+                    .setTitle("الموافقة على تفعيل الأداة؟")
                     .setMessage(
-                        "Tool: $name\n\nDescription: $description" +
-                            "\n\nCapabilities may include code execution, binary execution, HTTP requests, and Android platform actions. " +
-                            "PRoot is not an OS security sandbox; only approve tools you trust."
+                        "الأداة: $name\n\nالوصف: $description" +
+                            "\n\nقد تشمل الصلاحيات تنفيذ الشيفرات والملفات الثنائية وطلبات HTTP وإجراءات Android. " +
+                            "PRoot ليس عازلاً أمنياً على مستوى النظام؛ وافق فقط على الأدوات الموثوقة."
                     )
-                    .setPositiveButton("Approve") { _, _ ->
+                    .setPositiveButton("موافقة") { _, _ ->
                         approved.set(true)
                         latch.countDown()
                     }
-                    .setNegativeButton("Reject") { _, _ ->
+                    .setNegativeButton("رفض") { _, _ ->
                         approved.set(false)
                         latch.countDown()
                     }
-                    .setOnCancelListener {
+                    .setOnإلغاءListener {
                         approved.set(false)
                         latch.countDown()
                     }
@@ -438,9 +443,9 @@ private fun ToolCard(
             Text("لغة التنفيذ: ${tool.language}")
             Text("آخر استخدام: ${lastUsedAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) } ?: "غير مسجل"}")
             Text(tool.description)
-            Text("Input schema: ${tool.inputSchema}")
-            Text("Code (${tool.language}): ${tool.code}")
-            tool.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error) }
+            Text("مخطط الإدخال: ${tool.inputSchema}")
+            Text("الشيفرة (${tool.language}): ${tool.code}")
+            tool.error?.let { Text("خطأ: $it", color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onتعطيل,
