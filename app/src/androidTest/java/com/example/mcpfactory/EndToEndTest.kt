@@ -16,7 +16,7 @@ class EndToEndTest {
   val c=ApplicationProvider.getApplicationContext<Context>();val r=ToolRegistry(c)
   val py=PythonRuntime(c);val js=JavaScriptRuntime();val sh=ShellRuntime()
   val map=mapOf("python" to py,"javascript" to js,"shell" to sh)
-  val f=CreateToolHandler(r,map){_,_->true};val builtins=BuiltinTools(c,r,map)
+  val f=CreateToolHandler(r,map){_,_->true};val builtins=BuiltinTools(c,r,map,AndroidTools(c,r){_,_->true}){_,_->true}
   f.create(buildJsonObject{put("name","e2e_py_tool");put("description","python e2e");put("code","def run(args): return 5");put("test_code","assert run({}) == 5")})
   f.create(buildJsonObject{put("name","e2e_js_tool");put("description","javascript e2e");put("language","javascript");put("code","function run(args){return 5;}");put("test_code","if(run({})!==5) throw new Error('wrong');")})
   f.create(buildJsonObject{put("name","e2e_bad_tool");put("description","reject");put("code","def run(args): return 1");put("test_code","assert run({}) == 2")})
