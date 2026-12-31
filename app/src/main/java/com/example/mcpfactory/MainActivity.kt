@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -255,8 +253,7 @@ class MainActivity : ComponentActivity() {
                             if (audit.isEmpty()) {
                                 Text("لا توجد أحداث مسجلة.")
                             } else {
-                                LazyColumn(
-                                    modifier = Modifier.weight(1f),
+                                Column(
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     audit.forEach { event ->
