@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api\nimport androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,7 +38,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-class MainActivity : ComponentActivity() {
+@OptIn(ExperimentalMaterial3Api::class)\nclass MainActivity : ComponentActivity() {
     private lateinit var server: McpServer
     private lateinit var auth: Auth
     private lateinit var registry: ToolRegistry
@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                         listOf("Tools", "Audit log", "Settings").forEachIndexed { index, label ->
                             Tab(
                                 selected = selectedTab == index,
-                                onClick = { selectedTab = index },
+                                onClick = { selectedTab = index; refreshData() },
                                 text = { Text(label) }
                             )
                         }
@@ -275,7 +275,7 @@ private fun ToolCard(
             Text(tool.name, style = MaterialTheme.typography.titleMedium)
             Text("State: ${tool.state}")
             Text(tool.description)
-            Text("Input schema: ${tool.inputSchema}")
+            Text("Input schema: ${tool.inputSchema}")\n            Text("Python code: ${tool.code}")
             tool.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
