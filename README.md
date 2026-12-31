@@ -8,7 +8,7 @@ JDK 17 and Android SDK 35 are required. CI installs Gradle 8.9 and Python 3.12, 
 ## Protocol and tools
 `GET /health`; authenticated `POST /mcp` with `Authorization: Bearer <token>`. Supports initialize, ping, tools/list, tools/call and notification acknowledgements. Only ACTIVE tools are listed. Built-ins: exec_command (pwd/list_files allowlist), run_python, read_file, write_file, sql_query (currently SELECT-only validation; execution is not yet implemented), create_tool.
 
-Tool lifecycle: DRAFT → TESTING → VERIFIED → ACTIVE or REJECTED, with audit_log records and a 30-second coroutine timeout.
+Dynamic Python tools must define `run(args)`; `args` is a Python dictionary decoded from the JSON `tools/call` arguments. For example, `def run(args): return args['a'] + args['b']`. Dynamic tools are executed in a fresh Python module namespace.
 
 ## Security limitations
 Loopback binding, random 256-bit bearer token with constant-time comparison, canonicalized filesDir/sandbox paths, no Root/Shizuku, and SHA-256 verification helpers for optional binaries. No binary is downloaded or installed by this version.
