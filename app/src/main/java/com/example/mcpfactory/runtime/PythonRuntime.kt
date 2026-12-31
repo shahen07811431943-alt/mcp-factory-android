@@ -19,7 +19,7 @@ class PythonRuntime(context: Context) : PythonRunner, ToolRuntime {
         val python = Python.getInstance()
         val quotedCode = python.getModule("json").callAttr("dumps", code).toString()
         val module = python.getModule("types").callAttr("ModuleType", "mcp_builtin_execution")
-        val globals = module.get("__dict__")
+        val globals = module.get("__dict__") ?: error("Python module globals are unavailable")
         val wrapper = """
             import contextlib
             import io
