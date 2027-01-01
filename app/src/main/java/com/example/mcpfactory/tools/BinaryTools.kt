@@ -231,7 +231,7 @@ class TermuxBinaryInstaller : BinaryInstaller {
             // be supplied by a dependency package extracted later in the install.
             val rawTarget = linkName.substringAfterLast('/').ifBlank { linkName }
             require(rawTarget.isNotBlank() && rawTarget != "." && rawTarget != ".." &&
-                !rawTarget.contains('/') && !rawTarget.contains('\\\\')) {
+                !rawTarget.contains('/') && rawTarget.indexOf(92.toChar()) < 0) {
                 "Unsafe package library link: ${output.name} -> $linkName"
             }
             val target = File(output.parentFile, rawTarget)
