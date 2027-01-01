@@ -451,7 +451,7 @@ class MainActivity : ComponentActivity() {
             .filter { it.event.equals("execute", true) || it.event.contains("error", true) || it.event.contains("fail", true) || it.event.contains("tunnel", true) || it.event.contains("proot", true) }
             .take(30)
             .joinToString("\n") { entry ->
-                val detail = entry.detail.replace(Regex("(?i)(key=)[^&\\s]+"), "$1[REDACTED]")
+                val detail = entry.detail.replace(Regex("(?i)(key=)[^&\\s]+"), "\\$1[REDACTED]")
                 "  #${entry.id} ${entry.event} | ${entry.createdAt} | ${detail.take(500)}"
             }
         val safeTunnel = tunnelUrl.takeIf { it.isNotBlank() }?.let { "$it/mcp (authentication query key intentionally omitted)" } ?: "not available"
