@@ -1,6 +1,8 @@
 package com.example.mcpfactory
 
 import android.os.Bundle
+import android.net.ConnectivityManager
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -48,9 +50,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.net.HttpURLConnection
+import java.net.URL
 
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
@@ -92,6 +97,8 @@ class MainActivity : ComponentActivity() {
                 var tunnelUrl by remember { mutableStateOf("") }
                 var prootEnabled by remember { mutableStateOf(server.isProotEnabled()) }
                 var prootInstalled by remember { mutableStateOf(server.isProotInstalled()) }
+                var diagnosticReport by remember { mutableStateOf("") }
+                var diagnosticBusy by remember { mutableStateOf(false) }
 
                 fun refreshData() {
                     tools = registry.allTools()
@@ -201,6 +208,42 @@ class MainActivity : ComponentActivity() {
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("التشخيص الشامل", style = MaterialTheme.typography.titleMedium)
+                            Text("يجمع حالة التطبيق والخادم والشبكة وDNS وPRoot والنفق وسجل الأخطاء في تقرير واحد. لا يضمّن رمز المصادقة.")
+                            Button(
+                                enabled = !diagnosticBusy,
+                                onClick = {
+                                    diagnosticBusy = true
+                                    uiScope.launch {
+                                        val report = withContext(Dispatchers.IO) {
+                                            buildDiagnosticReport(
+                                                running = running,
+                                                host = hostText,
+                                                port = portText,
+                                                tunnelStatus = tunnelStatus,
+                                                tunnelUrl = tunnelUrl,
+                                                prootEnabled = prootEnabled
+                                            )
+                                        }
+                                        diagnosticReport = report
+                                        val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MCP Factory diagnostic report", report))
+                                        diagnosticBusy = false
+                                        message = "اكتمل التقرير وتم نسخه. أرسله كاملاً لتحليل المشكلة."
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (diagnosticBusy) "جارٍ جمع بيانات التشخيص..." else "إنشاء ونسخ تقرير التشخيص الكامل") }
+                            if (diagnosticReport.isNotBlank()) {
+                                Text("آخر تقرير — يمكنك تحديد النص ونسخه:", style = MaterialTheme.typography.labelMedium)
+                                SelectionContainer {
+                                    Text(diagnosticReport, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                     TabRow(selectedTabIndex = selectedTab) {
                         listOf("الأدوات", "سجل التدقيق", "الإعدادات").forEachIndexed { index, label ->
                             Tab(
@@ -364,6 +407,108 @@ class MainActivity : ComponentActivity() {
                 }
               }
             }
+        }
+    }
+
+    private fun buildDiagnosticReport(
+        running: Boolean,
+        host: String,
+        port: String,
+        tunnelStatus: String,
+        tunnelUrl: String,
+        prootEnabled: Boolean
+    ): String {
+        val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US)
+            .format(java.util.Date())
+        val portNumber = port.toIntOrNull()
+        val connectivity = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivity.activeNetwork
+        val link = network?.let { connectivity.getLinkProperties(it) }
+        val capabilities = network?.let { connectivity.getNetworkCapabilities(it) }
+        val dns = link?.dnsServers?.mapNotNull { it.hostAddress }?.distinct().orEmpty()
+        val transports = buildList {
+            if (capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true) add("Wi-Fi")
+            if (capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true) add("Mobile")
+            if (capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true) add("Ethernet")
+            if (capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true) add("VPN")
+        }
+        val health = if (running && portNumber != null) {
+            runCatching {
+                val connection = URL("http://127.0.0.1:$portNumber/health").openConnection() as HttpURLConnection
+                connection.connectTimeout = 2500
+                connection.readTimeout = 2500
+                connection.requestMethod = "GET"
+                try {
+                    val code = connection.responseCode
+                    "HTTP $code; body=" + (if (code in 200..299) connection.inputStream else connection.errorStream)
+                        ?.bufferedReader()?.use { it.readText().take(200) }.orEmpty()
+                } finally { connection.disconnect() }
+            }.getOrElse { "FAILED: ${it.javaClass.simpleName}: ${it.message}" }
+        } else "SKIPPED: server is stopped or port is invalid"
+        val packageInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        val toolList = runCatching { registry.allTools() }.getOrDefault(emptyList())
+        val auditLines = runCatching { registry.recentAudit(60) }.getOrDefault(emptyList())
+            .filter { it.event.equals("execute", true) || it.event.contains("error", true) || it.event.contains("fail", true) || it.event.contains("tunnel", true) || it.event.contains("proot", true) }
+            .take(30)
+            .joinToString("\n") { entry ->
+                val detail = entry.detail.replace(Regex("(?i)(key=)[^&\\s]+"), "$1[REDACTED]")
+                "  #${entry.id} ${entry.event} | ${entry.createdAt} | ${detail.take(500)}"
+            }
+        val safeTunnel = tunnelUrl.takeIf { it.isNotBlank() }?.let { "$it/mcp (authentication query key intentionally omitted)" } ?: "not available"
+        return buildString {
+            appendLine("========== MCP FACTORY DIAGNOSTIC REPORT ==========")
+            appendLine("Generated: $now")
+            appendLine("Report version: 1")
+            appendLine()
+            appendLine("[DEVICE]")
+            appendLine("Manufacturer: ${Build.MANUFACTURER}")
+            appendLine("Model: ${Build.MODEL}")
+            appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+            appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString()}")
+            appendLine("App version: ${packageInfo?.versionName ?: "unknown"} (${packageInfo?.longVersionCode ?: -1})")
+            appendLine("Package: $packageName")
+            appendLine()
+            appendLine("[MCP SERVER]")
+            appendLine("UI running state: $running")
+            appendLine("Configured bind host: $host")
+            appendLine("Configured port: $port")
+            appendLine("Local health probe: $health")
+            appendLine("Local endpoint: http://127.0.0.1:${portNumber ?: "INVALID"}/mcp")
+            appendLine("Authentication: enabled; secret omitted from this report")
+            appendLine()
+            appendLine("[NETWORK AND DNS]")
+            appendLine("Active network: ${network != null}")
+            appendLine("Transports: ${transports.joinToString().ifBlank { "unknown" }}")
+            appendLine("Internet capability: ${capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)}")
+            appendLine("Validated capability: ${capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)}")
+            appendLine("Link interface: ${link?.interfaceName ?: "unknown"}")
+            appendLine("DNS servers: ${dns.joinToString().ifBlank { "none" }}")
+            appendLine("Private DNS: ${link?.privateDnsServerName ?: "unknown"}")
+            appendLine()
+            appendLine("[CLOUDFLARE TUNNEL]")
+            appendLine("Tunnel state: $tunnelStatus")
+            appendLine("Public MCP URL: $safeTunnel")
+            appendLine("Cloudflared binary: packaged ARM64 executable; runtime validation is reflected in tunnel state/logs")
+            appendLine()
+            appendLine("[PROOT]")
+            appendLine("Enabled: $prootEnabled")
+            appendLine("Installed check: ${runCatching { server.isProotInstalled() }.getOrElse { "ERROR: ${it.message}" }}")
+            appendLine()
+            appendLine("[TOOLS]")
+            appendLine("Total: ${toolList.size}")
+            appendLine("Active: ${toolList.count { it.state == ToolState.ACTIVE }}")
+            appendLine("Rejected: ${toolList.count { it.state == ToolState.REJECTED }}")
+            appendLine("Disabled: ${toolList.count { it.state == ToolState.DISABLED }}")
+            toolList.take(80).forEach { appendLine("  - ${it.name} | ${it.state} | language=${it.language} | error=${it.error ?: "none"}") }
+            appendLine()
+            appendLine("[RECENT RELEVANT AUDIT EVENTS]")
+            appendLine(auditLines.ifBlank { "  No matching events recorded." })
+            appendLine()
+            appendLine("[DIAGNOSTIC LIMITATIONS]")
+            appendLine("- Authentication token and full secret-bearing URL are intentionally excluded.")
+            appendLine("- This report tests local /health only; it cannot independently prove that an external MCP client completed initialize/tools/list.")
+            appendLine("- The app process cannot inspect remote Cloudflare edge logs.")
+            appendLine("========== END REPORT ==========")
         }
     }
 
