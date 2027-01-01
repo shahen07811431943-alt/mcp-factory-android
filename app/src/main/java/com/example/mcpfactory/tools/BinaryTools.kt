@@ -144,7 +144,23 @@ class TermuxBinaryInstaller : BinaryInstaller {
                 if (entry.name.startsWith("data.tar")) {
                     val payload = File.createTempFile("mcp-data-", ".tar", destination)
                     try {
-                        FileOutputStream(payload).use { ar.copyTo(it) }
+                        FileOutputStream(payload).use { output ->
+                            // ArArchiveInputStream is positioned at this member's data.
+                            // copyTo() would also consume every following ar member,
+                            // corrupting the data.tar payload. Copy exactly the declared
+                            // member length and fail closed on truncated archives.
+                            var remaining = entry.length
+                            val buffer = ByteArray(16 * 1024)
+                            while (remaining > 0L) {
+                                val count = ar.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                                check(count > 0) { "Truncated deb data member: ${entry.name}" }
+                                output.write(buffer, 0, count)
+                                remaining -= count.toLong()
+                            }
+                            check(payload.length() == entry.length) {
+                                "Deb data member length mismatch: ${entry.name}"
+                            }
+                        }
                         val source = payload.inputStream().buffered()
                         val tar = when {
                             entry.name.endsWith(".xz") -> TarArchiveInputStream(XZCompressorInputStream(source))
