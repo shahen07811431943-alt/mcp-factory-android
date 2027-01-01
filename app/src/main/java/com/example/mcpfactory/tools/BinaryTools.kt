@@ -227,17 +227,28 @@ class TermuxBinaryInstaller : BinaryInstaller {
             item = tar.nextTarEntry
         }
         for ((output, linkName) in deferredLinks) {
-            val targetName = linkName.substringAfterLast('/').ifBlank { linkName }
-            val target = File(output.parentFile, targetName).canonicalFile
-            require(target.parentFile == output.parentFile?.canonicalFile &&
-                target.isFile && target.length() > 0L) {
-                "Missing or empty target for package library link: ${output.name} -> $linkName"
+            // Preserve SONAME links instead of copying their targets. A target may
+            // be supplied by a dependency package extracted later in the install.
+            val rawTarget = linkName.substringAfterLast('/').ifBlank { linkName }
+            require(rawTarget.isNotBlank() && rawTarget != "." && rawTarget != ".." &&
+                !rawTarget.contains('/') && !rawTarget.contains('\\\\')) {
+                "Unsafe package library link: ${output.name} -> $linkName"
             }
+            val target = File(output.parentFile, rawTarget)
             output.delete()
-            target.copyTo(output, overwrite = true)
+            try {
+                java.nio.file.Files.createSymbolicLink(output.toPath(), java.nio.file.Paths.get(rawTarget))
+            } catch (e: Exception) {
+                // Filesystems that reject symlinks can still use a verified target
+                // from this package; unresolved links are rejected at final install validation.
+                if (target.isFile && target.length() > 0L) target.copyTo(output, overwrite = true)
+                else throw IllegalStateException(
+                    "Cannot create or resolve package library link: ${output.name} -> $linkName", e
+                )
+            }
             extracted += output
         }
-        extracted.filter { it.name.contains(".so") }.forEach {
+        extracted.filter { it.name.contains(".so") && !java.nio.file.Files.isSymbolicLink(it.toPath()) }.forEach {
             check(it.isFile && it.length() > 0L) { "Empty shared library extracted: ${it.name}" }
         }
         return extracted
