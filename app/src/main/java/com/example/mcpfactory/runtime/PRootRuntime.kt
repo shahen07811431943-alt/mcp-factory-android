@@ -200,9 +200,14 @@ class PRootRuntime(
         if (!prootBin.isFile || prootBin.length() <= 0L || !prootBin.canRead()) return false
         if (!prootLib.isDirectory) return false
         val libraries = prootLib.walkTopDown()
-            .filter { it.isFile && it.name.contains(".so") }
+            .filter { it.name.contains(".so") && (it.isFile || Files.isSymbolicLink(it.toPath())) }
             .toList()
-        return libraries.isNotEmpty() && libraries.all { it.length() > 0L }
+        if (libraries.isEmpty()) return false
+        // File.isFile follows valid links; explicitly reject dangling SONAME links
+        // so the linker error is reported during installation, not tunnel startup.
+        return libraries.all {
+            Files.exists(it.toPath()) && it.isFile && it.length() > 0L
+        }
     }
 
     private fun installAlpineRootfs() {
